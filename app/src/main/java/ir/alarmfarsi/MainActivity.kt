@@ -2,6 +2,9 @@ package ir.alarmfarsi
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.SystemClock
@@ -10,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.Chronometer
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -25,6 +29,9 @@ class MainActivity : Activity() {
     private lateinit var picker: TimePicker
     private lateinit var note: EditText
     private lateinit var repeat: Spinner
+    private val dayChecks = mutableListOf<CheckBox>()
+    private var selectedSoundUri: String = ""
+    private lateinit var soundLabel: TextView
     private lateinit var alarmList: LinearLayout
     private lateinit var watch: Chronometer
     private lateinit var timerLabel: TextView
@@ -93,10 +100,35 @@ class MainActivity : Activity() {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("فقط یک‌بار", "هر روز", "هر هفته")
+                listOf("فقط یک‌بار", "هر روز", "هر هفته", "روزهای انتخابی هفته")
             )
         }
         content.addView(repeat, matchWidth())
+        content.addView(TextView(this).apply { text = "روزهای فعال آلارم (برای حالت انتخابی):"; textSize = 15f }, matchWidth())
+        val daysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val dayNames = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+        val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
+        dayNames.forEachIndexed { index, name ->
+            val cb = CheckBox(this).apply { text = name; isChecked = true; textSize = 12f }
+            dayChecks.add(cb)
+            daysRow.addView(cb, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        content.addView(daysRow, matchWidth())
+        soundLabel = TextView(this).apply { text = "آهنگ: صدای پیش‌فرض گوشی"; textSize = 15f }
+        content.addView(soundLabel, matchWidth())
+        content.addView(Button(this).apply {
+            text = "انتخاب آهنگ این آلارم"
+            setOnClickListener {
+                val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "انتخاب صدای آلارم")
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (selectedSoundUri.isBlank()) null else Uri.parse(selectedSoundUri))
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                }
+                startActivityForResult(pick, 731)
+            }
+        }, matchWidth())
 
         content.addView(Button(this).apply {
             text = "ثبت آلارم"
@@ -225,6 +257,16 @@ class MainActivity : Activity() {
             .show()
     }
 
+    @Deprecated("Legacy ringtone picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 731 && resultCode == Activity.RESULT_OK) {
+            val uri = data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            selectedSoundUri = uri?.toString().orEmpty()
+            soundLabel.text = if (selectedSoundUri.isBlank()) "آهنگ: صدای پیش‌فرض گوشی" else "آهنگ اختصاصی انتخاب شد"
+        }
+    }
+
     private fun addAlarm() {
         val now = Calendar.getInstance()
         val at = (selectedDate?.clone() as? Calendar) ?: Calendar.getInstance()
@@ -243,15 +285,25 @@ class MainActivity : Activity() {
         val mode = when (repeat.selectedItemPosition) {
             1 -> "daily"
             2 -> "weekly"
+            3 -> "weekdays"
             else -> "once"
+        }
+        val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
+        val chosenDays = if (mode == "weekdays") dayChecks.mapIndexedNotNull { index, cb -> if (cb.isChecked) dayValues[index] else null } else emptyList()
+        if (mode == "weekdays" && chosenDays.isEmpty()) {
+            Toast.makeText(this, "حداقل یک روز هفته را انتخاب کن.", Toast.LENGTH_LONG).show()
+            return
         }
         val items = AlarmStore.load(this)
         val id = (items.maxOfOrNull { it.id } ?: 0) + 1
-        val item = AlarmItem(id, picker.hour, picker.minute, mode, note.text.toString().trim(), at.timeInMillis)
+        val item = AlarmItem(id, picker.hour, picker.minute, mode, note.text.toString().trim(), at.timeInMillis, chosenDays, selectedSoundUri)
         items.add(item)
         AlarmStore.save(this, items)
         AlarmStore.schedule(this, item)
         note.setText("")
+        selectedSoundUri = ""
+        soundLabel.text = "آهنگ: صدای پیش‌فرض گوشی"
+        dayChecks.forEach { it.isChecked = true }
         selectedDate = null
         selectedDateLabel.text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
         Toast.makeText(this, "آلارم ثبت شد", Toast.LENGTH_SHORT).show()
@@ -275,6 +327,7 @@ class MainActivity : Activity() {
                 val mode = when (item.repeat) {
                     "daily" -> "روزانه"
                     "weekly" -> "هفتگی"
+                    "weekdays" -> "روزهای انتخابی: " + item.days.map { d -> listOf("","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه")[d] }.joinToString("، ")
                     else -> "یک‌باره"
                 }
                 val date = Calendar.getInstance().apply { timeInMillis = item.at }
