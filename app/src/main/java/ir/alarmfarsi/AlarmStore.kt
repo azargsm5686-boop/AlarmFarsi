@@ -1,0 +1,93 @@
+package ir.alarmfarsi
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+data class AlarmItem(
+    val id: Int,
+    val hour: Int,
+    val minute: Int,
+    val repeat: String,
+    val note: String,
+    var at: Long
+)
+
+object AlarmStore {
+    private const val PREFS = "alarm_store"
+    private const val KEY = "items"
+
+    fun load(context: Context): MutableList<AlarmItem> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, "[]") ?: "[]"
+        val result = mutableListOf<AlarmItem>()
+        return try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                result.add(AlarmItem(
+                    o.getInt("id"), o.getInt("hour"), o.getInt("minute"),
+                    o.optString("repeat", "once"), o.optString("note", ""),
+                    o.getLong("at")
+                ))
+            }
+            result
+        } catch (_: Exception) { mutableListOf() }
+    }
+
+    fun save(context: Context, items: List<AlarmItem>) {
+        val array = JSONArray()
+        items.forEach { item ->
+            array.put(JSONObject().apply {
+                put("id", item.id); put("hour", item.hour); put("minute", item.minute)
+                put("repeat", item.repeat); put("note", item.note); put("at", item.at)
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY, array.toString()).apply()
+    }
+
+    fun schedule(context: Context, item: AlarmItem) {
+        val intent = Intent(context, AlarmReceiver::class.java).putExtra("alarm_id", item.id)
+        val pending = PendingIntent.getBroadcast(
+            context, item.id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, pending)
+        } else {
+            manager.setExact(AlarmManager.RTC_WAKEUP, item.at, pending)
+        }
+    }
+
+    fun cancel(context: Context, id: Int) {
+        val intent = Intent(context, AlarmReceiver::class.java).putExtra("alarm_id", id)
+        val pending = PendingIntent.getBroadcast(
+            context, id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        manager.cancel(pending)
+        pending.cancel()
+    }
+
+    fun nextOccurrence(item: AlarmItem, from: Long): Long {
+        val next = Calendar.getInstance().apply {
+            timeInMillis = item.at
+            when (item.repeat) {
+                "daily" -> add(Calendar.DAY_OF_YEAR, 1)
+                "weekly" -> add(Calendar.DAY_OF_YEAR, 7)
+            }
+        }
+        while (next.timeInMillis <= from) {
+            next.add(Calendar.DAY_OF_YEAR, if (item.repeat == "weekly") 7 else 1)
+        }
+        return next.timeInMillis
+    }
+}
