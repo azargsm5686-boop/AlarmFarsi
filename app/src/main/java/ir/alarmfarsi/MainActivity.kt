@@ -2,6 +2,7 @@ package ir.alarmfarsi
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.SystemClock
@@ -27,6 +28,8 @@ class MainActivity : Activity() {
     private lateinit var alarmList: LinearLayout
     private lateinit var watch: Chronometer
     private lateinit var timerLabel: TextView
+    private lateinit var selectedDateLabel: TextView
+    private var selectedDate: Calendar? = null
     private var watchRunning = false
     private var countdown: CountDownTimer? = null
 
@@ -58,6 +61,24 @@ class MainActivity : Activity() {
         }, matchWidth())
         picker = TimePicker(this).apply { setIs24HourView(true) }
         content.addView(picker, matchWidth())
+
+        selectedDateLabel = TextView(this).apply {
+            text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
+            textSize = 14f
+            gravity = Gravity.CENTER
+        }
+        content.addView(selectedDateLabel, matchWidth())
+        content.addView(Button(this).apply {
+            text = "انتخاب تاریخ در ماه‌های آینده"
+            setOnClickListener { chooseDate() }
+        }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "پاک کردن تاریخ انتخابی"
+            setOnClickListener {
+                selectedDate = null
+                selectedDateLabel.text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
+            }
+        }, matchWidth())
 
         note = EditText(this).apply {
             hint = "یادداشت آلارم…"
@@ -97,10 +118,7 @@ class MainActivity : Activity() {
         watchButtons.addView(Button(this).apply {
             text = "شروع / توقف"
             setOnClickListener {
-                if (watchRunning) watch.stop() else {
-                    if (watch.base == 0L) watch.base = SystemClock.elapsedRealtime()
-                    watch.start()
-                }
+                if (watchRunning) watch.stop() else watch.start()
                 watchRunning = !watchRunning
             }
         }, LinearWeight())
@@ -126,19 +144,56 @@ class MainActivity : Activity() {
             setOnClickListener { showTimerDialog() }
         }, matchWidth())
 
-        val scroll = ScrollView(this).apply { addView(content) }
-        setContentView(scroll)
+        setContentView(ScrollView(this).apply { addView(content) })
+    }
+
+    private fun chooseDate() {
+        val initial = selectedDate ?: Calendar.getInstance()
+        val dialog = DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                selectedDate = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, month)
+                    set(Calendar.DAY_OF_MONTH, day)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val c = selectedDate!!
+                val jalali = gregorianToJalali(year, month + 1, day)
+                selectedDateLabel.text = "میلادی: %04d/%02d/%02d   |   شمسی: %04d/%02d/%02d".format(
+                    year, month + 1, day, jalali[0], jalali[1], jalali[2]
+                )
+            },
+            initial.get(Calendar.YEAR),
+            initial.get(Calendar.MONTH),
+            initial.get(Calendar.DAY_OF_MONTH)
+        )
+        dialog.datePicker.minDate = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        dialog.setTitle("انتخاب تاریخ میلادی (معادل شمسی نمایش داده می‌شود)")
+        dialog.show()
     }
 
     private fun addAlarm() {
         val now = Calendar.getInstance()
-        val at = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, picker.hour)
-            set(Calendar.MINUTE, picker.minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now.timeInMillis) add(Calendar.DAY_OF_YEAR, 1)
+        val at = (selectedDate?.clone() as? Calendar) ?: Calendar.getInstance()
+        at.set(Calendar.HOUR_OF_DAY, picker.hour)
+        at.set(Calendar.MINUTE, picker.minute)
+        at.set(Calendar.SECOND, 0)
+        at.set(Calendar.MILLISECOND, 0)
+        if (at.timeInMillis <= now.timeInMillis) {
+            if (selectedDate != null) {
+                Toast.makeText(this, "تاریخ و ساعت انتخابی باید در آینده باشد.", Toast.LENGTH_LONG).show()
+                return
+            }
+            at.add(Calendar.DAY_OF_YEAR, 1)
         }
+
         val mode = when (repeat.selectedItemPosition) {
             1 -> "daily"
             2 -> "weekly"
@@ -151,6 +206,8 @@ class MainActivity : Activity() {
         AlarmStore.save(this, items)
         AlarmStore.schedule(this, item)
         note.setText("")
+        selectedDate = null
+        selectedDateLabel.text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
         Toast.makeText(this, "آلارم ثبت شد", Toast.LENGTH_SHORT).show()
         renderAlarms()
     }
@@ -174,7 +231,14 @@ class MainActivity : Activity() {
                     "weekly" -> "هفتگی"
                     else -> "یک‌باره"
                 }
-                text = String.format("%02d:%02d  ·  %s\n%s", item.hour, item.minute, mode, item.note)
+                val date = Calendar.getInstance().apply { timeInMillis = item.at }
+                val j = gregorianToJalali(
+                    date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1,
+                    date.get(Calendar.DAY_OF_MONTH)
+                )
+                text = "%02d:%02d · %04d/%02d/%02d شمسی · %s\\n%s".format(
+                    item.hour, item.minute, j[0], j[1], j[2], mode, item.note
+                )
                 textSize = 15f
             }
             row.addView(label, LinearWeight(1f))
