@@ -2,7 +2,6 @@ package ir.alarmfarsi
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.DatePickerDialog
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.SystemClock
@@ -14,6 +13,7 @@ import android.widget.Button
 import android.widget.Chronometer
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -70,7 +70,7 @@ class MainActivity : Activity() {
         content.addView(selectedDateLabel, matchWidth())
         content.addView(Button(this).apply {
             text = "انتخاب تاریخ در ماه‌های آینده"
-            setOnClickListener { chooseDate() }
+            setOnClickListener { chooseJalaliDate() }
         }, matchWidth())
         content.addView(Button(this).apply {
             text = "پاک کردن تاریخ انتخابی"
@@ -147,36 +147,82 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    private fun chooseDate() {
-        val initial = selectedDate ?: Calendar.getInstance()
-        val dialog = DatePickerDialog(
-            this,
-            { _, year, month, day ->
-                selectedDate = Calendar.getInstance().apply {
-                    set(Calendar.YEAR, year)
-                    set(Calendar.MONTH, month)
-                    set(Calendar.DAY_OF_MONTH, day)
+    private fun chooseJalaliDate() {
+        val today = Calendar.getInstance()
+        val jToday = gregorianToJalali(
+            today.get(Calendar.YEAR), today.get(Calendar.MONTH) + 1,
+            today.get(Calendar.DAY_OF_MONTH)
+        )
+        val initial = selectedDate?.let {
+            gregorianToJalali(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH))
+        } ?: jToday
+
+        val holder = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(8, 12, 8, 8)
+        }
+        val year = NumberPicker(this).apply {
+            minValue = jToday[0]
+            maxValue = jToday[0] + 30
+            value = initial[0].coerceIn(minValue, maxValue)
+            wrapSelectorWheel = false
+        }
+        val month = NumberPicker(this).apply {
+            minValue = 1
+            maxValue = 12
+            value = initial[1].coerceIn(1, 12)
+            displayedValues = arrayOf(
+                "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+                "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+            )
+            wrapSelectorWheel = false
+        }
+        val day = NumberPicker(this).apply {
+            minValue = 1
+            maxValue = if (month.value <= 6) 31 else 30
+            value = initial[2].coerceIn(1, maxValue)
+            wrapSelectorWheel = false
+        }
+        month.setOnValueChangedListener { _, _, value ->
+            day.maxValue = if (value <= 6) 31 else 30
+            if (day.value > day.maxValue) day.value = day.maxValue
+        }
+        holder.addView(day, LinearLayout.LayoutParams(80, ViewGroup.LayoutParams.WRAP_CONTENT))
+        holder.addView(month, LinearLayout.LayoutParams(120, ViewGroup.LayoutParams.WRAP_CONTENT))
+        holder.addView(year, LinearLayout.LayoutParams(100, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        AlertDialog.Builder(this)
+            .setTitle("انتخاب تاریخ شمسی")
+            .setView(holder)
+            .setNegativeButton("لغو", null)
+            .setPositiveButton("تأیید") { _, _ ->
+                val g = jalaliToGregorian(year.value, month.value, day.value)
+                val roundTrip = gregorianToJalali(g[0], g[1], g[2])
+                if (!roundTrip.contentEquals(intArrayOf(year.value, month.value, day.value))) {
+                    Toast.makeText(this, "این روز در تقویم شمسی معتبر نیست.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val chosen = Calendar.getInstance().apply {
+                    set(g[0], g[1] - 1, g[2], 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val startToday = Calendar.getInstance().apply {
                     set(Calendar.HOUR_OF_DAY, 0)
                     set(Calendar.MINUTE, 0)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
                 }
-                val c = selectedDate!!
-                val jalali = gregorianToJalali(year, month + 1, day)
-                selectedDateLabel.text = "میلادی: %04d/%02d/%02d   |   شمسی: %04d/%02d/%02d".format(
-                    year, month + 1, day, jalali[0], jalali[1], jalali[2]
+                if (chosen.before(startToday)) {
+                    Toast.makeText(this, "تاریخ گذشته قابل انتخاب نیست.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                selectedDate = chosen
+                selectedDateLabel.text = "تاریخ انتخابی: %04d/%02d/%02d شمسی  ·  %04d/%02d/%02d میلادی".format(
+                    year.value, month.value, day.value, g[0], g[1], g[2]
                 )
-            },
-            initial.get(Calendar.YEAR),
-            initial.get(Calendar.MONTH),
-            initial.get(Calendar.DAY_OF_MONTH)
-        )
-        dialog.datePicker.minDate = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        dialog.setTitle("انتخاب تاریخ میلادی (معادل شمسی نمایش داده می‌شود)")
-        dialog.show()
+            }
+            .show()
     }
 
     private fun addAlarm() {
@@ -333,4 +379,34 @@ class MainActivity : Activity() {
         }
         return intArrayOf(jy, jm, jd)
     }
+    private fun jalaliToGregorian(jy0: Int, jm: Int, jd: Int): IntArray {
+        val jy = jy0 + 1595
+        var days = -355668L + 365L * jy + (jy / 33) * 8L + ((jy % 33 + 3) / 4)
+        days += jd
+        days += if (jm <= 6) (jm - 1) * 31L else (jm - 7) * 30L + 186L
+
+        var gy = 400L * (days / 146097L)
+        days %= 146097L
+        if (days > 36524L) {
+            gy += 100L * ((days - 1L) / 36524L)
+            days = (days - 1L) % 36524L
+            if (days >= 365L) days++
+        }
+        gy += 4L * (days / 1461L)
+        days %= 1461L
+        if (days > 365L) {
+            gy += (days - 1L) / 365L
+            days = (days - 1L) % 365L
+        }
+        var gd = days.toInt() + 1
+        val leap = (gy % 4L == 0L && gy % 100L != 0L) || gy % 400L == 0L
+        val monthDays = intArrayOf(31, if (leap) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+        var gm = 1
+        while (gm <= 12 && gd > monthDays[gm - 1]) {
+            gd -= monthDays[gm - 1]
+            gm++
+        }
+        return intArrayOf(gy.toInt(), gm, gd)
+    }
+
 }
