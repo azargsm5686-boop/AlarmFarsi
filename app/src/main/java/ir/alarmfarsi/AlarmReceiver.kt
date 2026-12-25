@@ -53,7 +53,9 @@ class AlarmReceiver : BroadcastReceiver() {
             manager.createNotificationChannel(channel)
         }
 
-        val openIntent = Intent(context, RingActivity::class.java)\n            .putExtra("alarm_id", id)\n            .putExtra("alarm_note", item.note)
+        val openIntent = Intent(context, RingActivity::class.java)
+            .putExtra("alarm_id", id)
+            .putExtra("alarm_note", item.note)
         val open = PendingIntent.getActivity(
             context, 1000 + id, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
