@@ -19,26 +19,19 @@ class AlarmReceiver : BroadcastReceiver() {
         val items = AlarmStore.load(context)
         val item = items.firstOrNull { it.id == id } ?: return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "alarm_channel_$id"
+        val channelId = "alarm_channel_${id}_${item.soundUri.hashCode()}"
 
         if (item.repeat == "once") {
             items.removeAll { it.id == id }
             AlarmStore.save(context, items)
         } else {
-            val next = Calendar.getInstance().apply {
-                timeInMillis = item.at
-                add(Calendar.DAY_OF_YEAR, if (item.repeat == "weekly") 7 else 1)
-                while (timeInMillis <= System.currentTimeMillis()) {
-                    add(Calendar.DAY_OF_YEAR, if (item.repeat == "weekly") 7 else 1)
-                }
-            }
-            item.at = next.timeInMillis
+            item.at = AlarmStore.nextOccurrence(item, System.currentTimeMillis())
             AlarmStore.save(context, items)
             AlarmStore.schedule(context, item)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val sound = if (item.soundUri.isNotBlank()) android.net.Uri.parse(item.soundUri) else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             val audio = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
