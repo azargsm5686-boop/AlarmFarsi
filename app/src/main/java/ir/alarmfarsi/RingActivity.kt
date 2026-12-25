@@ -43,8 +43,9 @@ class RingActivity : Activity() {
         })
         setContentView(root)
 
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val uri = item?.soundUri?.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) }
+            ?: (RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
         ringtone = RingtoneManager.getRingtone(this, uri)
         ringtone?.play()
     }
