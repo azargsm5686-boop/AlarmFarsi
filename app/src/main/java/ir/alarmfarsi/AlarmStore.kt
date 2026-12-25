@@ -15,7 +15,9 @@ data class AlarmItem(
     val minute: Int,
     val repeat: String,
     val note: String,
-    var at: Long
+    var at: Long,
+    val days: List<Int> = emptyList(),
+    val soundUri: String = ""
 )
 
 object AlarmStore {
@@ -33,7 +35,9 @@ object AlarmStore {
                 result.add(AlarmItem(
                     o.getInt("id"), o.getInt("hour"), o.getInt("minute"),
                     o.optString("repeat", "once"), o.optString("note", ""),
-                    o.getLong("at")
+                    o.getLong("at"),
+                    (o.optJSONArray("days")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()),
+                    o.optString("soundUri", "")
                 ))
             }
             result
@@ -46,6 +50,7 @@ object AlarmStore {
             array.put(JSONObject().apply {
                 put("id", item.id); put("hour", item.hour); put("minute", item.minute)
                 put("repeat", item.repeat); put("note", item.note); put("at", item.at)
+                put("days", JSONArray(item.days)); put("soundUri", item.soundUri)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -85,7 +90,10 @@ object AlarmStore {
                 "weekly" -> add(Calendar.DAY_OF_YEAR, 7)
             }
         }
-        while (next.timeInMillis <= from) {
+        if (item.repeat == "weekdays") {
+            val allowed = item.days.toSet()
+            do { if (next.timeInMillis <= from || next.get(Calendar.DAY_OF_WEEK) !in allowed) next.add(Calendar.DAY_OF_YEAR, 1) } while (next.get(Calendar.DAY_OF_WEEK) !in allowed || next.timeInMillis <= from)
+        } else while (next.timeInMillis <= from) {
             next.add(Calendar.DAY_OF_YEAR, if (item.repeat == "weekly") 7 else 1)
         }
         return next.timeInMillis
