@@ -16,7 +16,7 @@ class RingActivity : Activity() {
         super.onCreate(savedInstanceState)
         val id = intent.getIntExtra("alarm_id", -1)
         val item = AlarmStore.load(this).firstOrNull { it.id == id }
-        val note = item?.note.orEmpty()
+        val note = intent.getStringExtra("alarm_note") ?: item?.note.orEmpty()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
