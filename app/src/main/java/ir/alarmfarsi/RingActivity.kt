@@ -1,7 +1,6 @@
 package ir.alarmfarsi
 
 import android.app.Activity
-import android.content.Context
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Bundle
@@ -15,8 +14,9 @@ class RingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val note = getSharedPreferences("alarm", Context.MODE_PRIVATE)
-            .getString("note", "").orEmpty()
+        val id = intent.getIntExtra("alarm_id", -1)
+        val item = AlarmStore.load(this).firstOrNull { it.id == id }
+        val note = item?.note.orEmpty()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
