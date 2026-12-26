@@ -400,8 +400,8 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
         val all=ExtraFeatureStore.sessions(this);val now=System.currentTimeMillis()
         fun sum(days:Long)=all.filter{it.moveName!="__DONE__"&&now-it.at<=days*86400000L}.sumOf{it.sets*it.reps}
         val msg="تکرار ثبت‌شده\nهفته: "+sum(7)+"\nماه: "+sum(30)+"\nسال: "+sum(365)+"\nروزهای تکمیل‌شده: "+all.count{it.moveName=="__DONE__"}
-        val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(18,12,18,8);addView(TextView(this).apply{text=msg;textSize=17f},matchWidth())}
-        val graph=object:View(this){val paint=android.graphics.Paint(3);override fun onDraw(c:android.graphics.Canvas){val vals=listOf(sum(7),sum(30),sum(365)).map{it.toFloat()};val max=(vals.maxOrNull()?:1f).coerceAtLeast(1f);vals.forEachIndexed{i,n->val w=width/4f;val h=(height-50)*n/max;paint.color=0xFF159A9C.toInt();c.drawRect(w*(i+1),height-35-h,w*(i+2)-12,height-35,paint);paint.color=0xFF17324D.toInt();paint.textSize=22f;c.drawText(listOf("هفته","ماه","سال")[i],w*(i+1),height-5f,paint)}}}
+        val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(18,12,18,8);addView(TextView(this@MainActivity).apply{text=msg;textSize=17f},matchWidth())}
+        val graph=object:View(this){val paint=android.graphics.Paint(3);override fun onDraw(c:android.graphics.Canvas){val vals=listOf(sum(7),sum(30),sum(365)).map{it.toFloat()};val max=(vals.maxOrNull()?:1f).coerceAtLeast(1f);vals.forEachIndexed{i,n->val w=width/4f;val h=(height-50)*n/max;paint.color=0xFF159A9C.toInt();c.drawRect(w*(i+1),height.toFloat()-35f-h,w*(i+2)-12f,height.toFloat()-35f,paint);paint.color=0xFF17324D.toInt();paint.textSize=22f;c.drawText(listOf("هفته","ماه","سال")[i],w*(i+1),height-5f,paint)}}}
         v.addView(graph,LinearLayout.LayoutParams(-1,220));AlertDialog.Builder(this).setTitle("پیشرفت ورزشی").setView(v).setPositiveButton("بستن",null).show()
     }
 
