@@ -56,8 +56,8 @@ class MainActivity : Activity() {
             setPadding(22, 24, 22, 28)
         }
         content.addView(TextView(this).apply {
-            text = "یادآور فارسی"
-            textSize = 27f
+            text = "⏰  یادآور فارسی"
+            textSize = 25f
             gravity = Gravity.CENTER
         }, matchWidth())
         content.addView(TextView(this).apply {
@@ -71,9 +71,9 @@ class MainActivity : Activity() {
             textSize = 19f
         }, matchWidth())
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 30f; gravity = Gravity.CENTER; setSingleLine(true); setText("08") }
-        minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 30f; gravity = Gravity.CENTER; setSingleLine(true); setText("00") }
-        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 76, 1f))
+        hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 24f; gravity = Gravity.CENTER; setSingleLine(true); setText("08"); textDirection = View.TEXT_DIRECTION_LTR }
+        minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 24f; gravity = Gravity.CENTER; setSingleLine(true); setText("00"); textDirection = View.TEXT_DIRECTION_LTR }
+        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 60, 1f))
         timeRow.addView(TextView(this).apply { text = ":"; textSize = 30f; gravity = Gravity.CENTER })
         timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 76, 1f))
         content.addView(timeRow, matchWidth())
@@ -111,7 +111,7 @@ class MainActivity : Activity() {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("فقط یک‌بار", "هر هفته", "انتخاب روزهای هفته")
+                listOf("فقط یک‌بار", "روزهای هفته")
             )
         }
         content.addView(repeat, matchWidth())
@@ -331,8 +331,7 @@ class MainActivity : Activity() {
         }
 
         val mode = when (repeat.selectedItemPosition) {
-            1 -> "weekly"
-            2 -> "weekdays"
+            1 -> "weekdays"
             else -> "once"
         }
         val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
