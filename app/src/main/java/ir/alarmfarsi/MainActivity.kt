@@ -16,23 +16,26 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.Chronometer
 import android.widget.EditText
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.TimePicker
 import android.widget.Toast
 import java.util.Calendar
 
 class MainActivity : Activity() {
-    private lateinit var picker: TimePicker
+    private lateinit var hourInput: EditText
+    private lateinit var minuteInput: EditText
     private lateinit var note: EditText
     private lateinit var repeat: Spinner
     private val dayChecks = mutableListOf<CheckBox>()
     private var selectedSoundUri: String = ""
     private lateinit var soundLabel: TextView
     private lateinit var alarmList: LinearLayout
+    private lateinit var chequeRemindersList: LinearLayout
     private lateinit var watch: Chronometer
     private lateinit var timerLabel: TextView
     private lateinit var selectedDateLabel: TextView
@@ -44,6 +47,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildScreen()
         renderAlarms()
+        renderChequeReminders()
     }
 
     private fun buildScreen() {
@@ -66,8 +70,15 @@ class MainActivity : Activity() {
             text = "تنظیم آلارم جدید"
             textSize = 19f
         }, matchWidth())
-        picker = TimePicker(this).apply { setIs24HourView(true) }
-        content.addView(picker, matchWidth())
+        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 30f; gravity = Gravity.CENTER; setSingleLine(true); setText("08") }
+        minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 30f; gravity = Gravity.CENTER; setSingleLine(true); setText("00") }
+        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 76, 1f))
+        timeRow.addView(TextView(this).apply { text = ":"; textSize = 30f; gravity = Gravity.CENTER })
+        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 76, 1f))
+        content.addView(timeRow, matchWidth())
+        hourInput.requestFocus()
+        hourInput.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(hourInput, InputMethodManager.SHOW_IMPLICIT) }
 
         selectedDateLabel = TextView(this).apply {
             text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
@@ -130,10 +141,35 @@ class MainActivity : Activity() {
             }
         }, matchWidth())
 
+        content.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
+        content.addView(sectionTitle("یادآوری چک‌ها"))
+        val chequeTitle = EditText(this).apply { hint = "عنوان چک یا توضیح"; textSize = 16f }
+        content.addView(chequeTitle, matchWidth())
+        val chequeDateLabel = TextView(this).apply { text = "تاریخ سررسید انتخاب نشده"; textSize = 15f; gravity = Gravity.CENTER }
+        content.addView(chequeDateLabel, matchWidth())
+        var chequeDate: Calendar? = null
         content.addView(Button(this).apply {
-            text = "ثبت آلارم"
-            setOnClickListener { addAlarm() }
+            text = "انتخاب تاریخ شمسی چک"
+            setOnClickListener { chooseChequeDate { chosen, jalali -> chequeDate = chosen; chequeDateLabel.text = "سررسید: " + jalali + " شمسی" } }
         }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "ثبت یادآوری چک"
+            setOnClickListener {
+                val title = chequeTitle.text.toString().trim()
+                val date = chequeDate
+                if (title.isBlank() || date == null) Toast.makeText(this@MainActivity, "عنوان و تاریخ چک را وارد کن.", Toast.LENGTH_SHORT).show()
+                else {
+                    val due = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+                    val entries = ChequeReminderStore.load(this@MainActivity)
+                    val id = (entries.maxOfOrNull { it.id } ?: 0) + 1
+                    val reminder = ChequeReminder(id, title, due.timeInMillis)
+                    entries.add(reminder); ChequeReminderStore.save(this@MainActivity, entries); ChequeReminderStore.schedule(this@MainActivity, reminder)
+                    chequeTitle.setText(""); chequeDate = null; chequeDateLabel.text = "تاریخ سررسید انتخاب نشده"; renderChequeReminders()
+                }
+            }
+        }, matchWidth())
+        chequeRemindersList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(chequeRemindersList, matchWidth())
 
         content.addView(sectionTitle("آلارم‌های ثبت‌شده"))
         alarmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -171,9 +207,15 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         content.addView(timerLabel, matchWidth())
-        content.addView(Button(this).apply {
-            text = "تنظیم تایمر (دقیقه)"
-            setOnClickListener { showTimerDialog() }
+        val timerButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        timerButtons.addView(Button(this).apply { text = "تنظیم تایمر (دقیقه)"; setOnClickListener { showTimerDialog() } }, LinearWeight())
+        timerButtons.addView(Button(this).apply { text = "صفر کردن تایمر"; setOnClickListener { countdown?.cancel(); countdown = null; timerLabel.text = "تایمر آماده است" } }, LinearWeight())
+        content.addView(timerButtons, matchWidth())
+        content.addView(sectionTitle("دربارهٔ برنامه"))
+        content.addView(TextView(this).apply {
+            text = "سازنده: فروشگاه موبایل رحیمی تبریز\nwww.tabvar.blogfa.com"
+            textSize = 15f; gravity = Gravity.CENTER
+            setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) }
         }, matchWidth())
 
         setContentView(ScrollView(this).apply { addView(content) })
@@ -270,8 +312,14 @@ class MainActivity : Activity() {
     private fun addAlarm() {
         val now = Calendar.getInstance()
         val at = (selectedDate?.clone() as? Calendar) ?: Calendar.getInstance()
-        at.set(Calendar.HOUR_OF_DAY, picker.hour)
-        at.set(Calendar.MINUTE, picker.minute)
+        val hour = hourInput.text.toString().toIntOrNull()
+        val minute = minuteInput.text.toString().toIntOrNull()
+        if (hour == null || hour !in 0..23 || minute == null || minute !in 0..59) {
+            Toast.makeText(this, "ساعت یا دقیقه معتبر نیست.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        at.set(Calendar.HOUR_OF_DAY, hour)
+        at.set(Calendar.MINUTE, minute)
         at.set(Calendar.SECOND, 0)
         at.set(Calendar.MILLISECOND, 0)
         if (at.timeInMillis <= now.timeInMillis) {
@@ -296,7 +344,7 @@ class MainActivity : Activity() {
         }
         val items = AlarmStore.load(this)
         val id = (items.maxOfOrNull { it.id } ?: 0) + 1
-        val item = AlarmItem(id, picker.hour, picker.minute, mode, note.text.toString().trim(), at.timeInMillis, chosenDays, selectedSoundUri)
+        val item = AlarmItem(id, hour, minute, mode, note.text.toString().trim(), at.timeInMillis, chosenDays, selectedSoundUri)
         items.add(item)
         AlarmStore.save(this, items)
         AlarmStore.schedule(this, item)
@@ -355,6 +403,55 @@ class MainActivity : Activity() {
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
+    }
+
+
+    private fun chooseChequeDate(onChosen: (Calendar, String) -> Unit) {
+        val today = Calendar.getInstance()
+        val jt = gregorianToJalali(today.get(Calendar.YEAR), today.get(Calendar.MONTH) + 1, today.get(Calendar.DAY_OF_MONTH))
+        val holder = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val year = NumberPicker(this).apply { minValue = jt[0]; maxValue = jt[0] + 30; value = jt[0]; wrapSelectorWheel = false }
+        val month = NumberPicker(this).apply { minValue = 1; maxValue = 12; value = jt[1]; wrapSelectorWheel = false; displayedValues = arrayOf("فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند") }
+        val day = NumberPicker(this).apply { minValue = 1; maxValue = if (month.value <= 6) 31 else 30; value = jt[2]; wrapSelectorWheel = false }
+        month.setOnValueChangedListener { _, _, v -> day.maxValue = if (v <= 6) 31 else 30; if (day.value > day.maxValue) day.value = day.maxValue }
+        holder.addView(day, LinearLayout.LayoutParams(80, ViewGroup.LayoutParams.WRAP_CONTENT))
+        holder.addView(month, LinearLayout.LayoutParams(120, ViewGroup.LayoutParams.WRAP_CONTENT))
+        holder.addView(year, LinearLayout.LayoutParams(100, ViewGroup.LayoutParams.WRAP_CONTENT))
+        AlertDialog.Builder(this).setTitle("تاریخ شمسی سررسید").setView(holder).setNegativeButton("لغو", null)
+            .setPositiveButton("تأیید") { _, _ ->
+                val g = jalaliToGregorian(year.value, month.value, day.value)
+                val back = gregorianToJalali(g[0], g[1], g[2])
+                if (!back.contentEquals(intArrayOf(year.value, month.value, day.value))) Toast.makeText(this, "تاریخ شمسی معتبر نیست.", Toast.LENGTH_SHORT).show()
+                else {
+                    val c = Calendar.getInstance().apply { set(g[0], g[1]-1, g[2], 0, 0, 0); set(Calendar.MILLISECOND, 0) }
+                    val midnight = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }
+                    if (c.before(midnight)) Toast.makeText(this, "تاریخ گذشته قابل انتخاب نیست.", Toast.LENGTH_SHORT).show()
+                    else onChosen(c, "%04d/%02d/%02d".format(year.value, month.value, day.value))
+                }
+            }.show()
+    }
+
+    private fun renderChequeReminders() {
+        if (!::chequeRemindersList.isInitialized) return
+        chequeRemindersList.removeAllViews()
+        val entries = ChequeReminderStore.load(this).sortedBy { it.at }
+        entries.forEach { reminder ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val c = Calendar.getInstance().apply { timeInMillis = reminder.at }
+            val j = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH)+1, c.get(Calendar.DAY_OF_MONTH))
+            val dateText = "%04d/%02d/%02d".format(j[0],j[1],j[2])
+            row.addView(TextView(this).apply { text = reminder.title + " · سررسید " + dateText; textSize = 15f }, LinearWeight(1f))
+            row.addView(Button(this).apply {
+                text = "حذف"
+                setOnClickListener {
+                    ChequeReminderStore.cancel(this@MainActivity, reminder.id)
+                    val all = ChequeReminderStore.load(this@MainActivity)
+                    all.removeAll { it.id == reminder.id }; ChequeReminderStore.save(this@MainActivity, all); renderChequeReminders()
+                }
+            })
+            chequeRemindersList.addView(row, matchWidth())
+        }
+        if (entries.isEmpty()) chequeRemindersList.addView(TextView(this).apply { text = "یادآوری چکی ثبت نشده است" })
     }
 
     private fun showTimerDialog() {
