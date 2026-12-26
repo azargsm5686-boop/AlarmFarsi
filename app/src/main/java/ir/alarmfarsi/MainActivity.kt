@@ -41,6 +41,11 @@ class MainActivity : Activity() {
     private lateinit var selectedDateLabel: TextView
     private lateinit var chequeHourInput: EditText
     private lateinit var chequeMinuteInput: EditText
+    private lateinit var mainScroll: ScrollView
+    private lateinit var chequeSection: View
+    private lateinit var alarmSection: View
+    private lateinit var watchSection: View
+    private lateinit var timerSection: View
     private var selectedDate: Calendar? = null
     private var watchRunning = false
     private var countdown: CountDownTimer? = null
@@ -154,7 +159,8 @@ class MainActivity : Activity() {
         }, matchWidth())
 
         content.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
-        content.addView(sectionTitle("یادآوری چک‌ها"))
+        chequeSection = sectionTitle("یادآوری چک‌ها")
+        content.addView(chequeSection)
         val chequeTitle = EditText(this).apply { hint = "عنوان چک یا توضیح"; textSize = 16f }
         content.addView(chequeTitle, matchWidth())
         val chequeDateLabel = TextView(this).apply { text = "تاریخ سررسید انتخاب نشده"; textSize = 15f; gravity = Gravity.CENTER }
@@ -195,11 +201,13 @@ class MainActivity : Activity() {
         chequeRemindersList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(chequeRemindersList, matchWidth())
 
-        content.addView(sectionTitle("آلارم‌های ثبت‌شده"))
+        alarmSection = sectionTitle("آلارم‌های ثبت‌شده")
+        content.addView(alarmSection)
         alarmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(alarmList, matchWidth())
 
-        content.addView(sectionTitle("کرنومتر"))
+        watchSection = sectionTitle("کرنومتر")
+        content.addView(watchSection)
         watch = Chronometer(this).apply {
             textSize = 25f
             gravity = Gravity.CENTER
@@ -224,7 +232,8 @@ class MainActivity : Activity() {
         }, LinearWeight())
         content.addView(watchButtons, matchWidth())
 
-        content.addView(sectionTitle("تایمر"))
+        timerSection = sectionTitle("تایمر")
+        content.addView(timerSection)
         timerLabel = TextView(this).apply {
             text = "تایمر آماده است"
             textSize = 18f
@@ -242,7 +251,19 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) }
         }, matchWidth())
 
-        setContentView(ScrollView(this).apply { addView(content) })
+        val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
+        dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
+        val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        firstRow.addView(homeCard("آلارم", "⏰") { mainScroll.smoothScrollTo(0, alarmSection.top) }, LinearWeight())
+        firstRow.addView(homeCard("یادآوری چک", "🧾") { mainScroll.smoothScrollTo(0, chequeSection.top) }, LinearWeight())
+        dashboard.addView(firstRow, matchWidth())
+        val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        secondRow.addView(homeCard("کرنومتر", "⏱") { mainScroll.smoothScrollTo(0, watchSection.top) }, LinearWeight())
+        secondRow.addView(homeCard("تایمر", "⌛") { mainScroll.smoothScrollTo(0, timerSection.top) }, LinearWeight())
+        dashboard.addView(secondRow, matchWidth())
+        content.addView(dashboard, 2)
+        mainScroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
+        setContentView(mainScroll)
     }
 
     private fun chooseJalaliDate() {
@@ -502,6 +523,23 @@ class MainActivity : Activity() {
                     }.start()
                 }
             }.show()
+    }
+
+    private fun homeCard(label: String, icon: String, action: () -> Unit): View {
+        return TextView(this).apply {
+            text = icon + "\\n" + label
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF17324D.toInt())
+            setPadding(8, 16, 8, 16)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 22f
+                setColor(0xFFE6F3F7.toInt())
+                setStroke(2, 0xFF83B7C7.toInt())
+            }
+            setOnClickListener { action() }
+        }.also { it.layoutParams = LinearLayout.LayoutParams(0, 112, 1f).apply { setMargins(6, 6, 6, 6) } }
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
