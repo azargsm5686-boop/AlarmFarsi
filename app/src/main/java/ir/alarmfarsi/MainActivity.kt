@@ -277,7 +277,10 @@ aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
         }, matchWidth())
 
         
-val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
+val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL }
+        settingsBar.addView(Button(this).apply { text = "☰"; textSize = 25f; contentDescription = "تنظیمات"; setOnClickListener { showAppSettings() } }, LinearLayout.LayoutParams(58, 52))
+        content.addView(settingsBar, matchWidth())
+        val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
         dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 25f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
@@ -1044,6 +1047,75 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
             gm++
         }
         return intArrayOf(gy.toInt(), gm, gd)
+    }
+
+
+    private fun settingsPrefs() = getSharedPreferences("rahimi_settings", MODE_PRIVATE)
+    private fun showAppSettings() {
+        val options = arrayOf("انتخاب زبان", "انتخاب تم برنامه", "اندازه نوشتار", "رنگ زمینه یادداشت‌ها", "نوع قلم", "مسیر ثبت در حافظه", "امنیت و رمز ورودی")
+        AlertDialog.Builder(this).setTitle("تنظیمات آلارم رحیمی").setItems(options) { _, i ->
+            when(i) { 0 -> chooseAppLanguage(); 1 -> chooseAppTheme(); 2 -> chooseTextSize(); 3 -> chooseNoteColor(); 4 -> chooseTypeface(); 5 -> chooseStoragePath(); 6 -> configureSecurity() }
+        }.setNegativeButton("بستن", null).show()
+    }
+    private fun chooseAppLanguage() {
+        val labels=arrayOf("فارسی","English","Deutsch","العربية","Türkçe","Русский","Français","Español","中文","हिन्दी")
+        val codes=arrayOf("fa","en","de","ar","tr","ru","fr","es","zh","hi")
+        AlertDialog.Builder(this).setTitle("زبان برنامه").setSingleChoiceItems(labels,codes.indexOf(settingsPrefs().getString("language","fa"))) { d,i ->
+            settingsPrefs().edit().putString("language",codes[i]).apply()
+            Toast.makeText(this,"زبان انتخاب شد؛ ترجمه کامل همه متن‌های برنامه هنوز تکمیل نشده است.",Toast.LENGTH_LONG).show(); d.dismiss()
+        }.setNegativeButton("انصراف",null).show()
+    }
+    private fun chooseAppTheme() {
+        val names=arrayOf("آرامش – آبی","شاد – زرد","طبیعت – سبز","انرژی – نارنجی","تمرکز – بنفش","شبانه – تیره")
+        val colors=intArrayOf(0xFFEAF3F8.toInt(),0xFFFFF5D6.toInt(),0xFFE7F3E8.toInt(),0xFFFFEBDD.toInt(),0xFFF0EAF8.toInt(),0xFF263238.toInt())
+        AlertDialog.Builder(this).setTitle("شش تم رنگی").setSingleChoiceItems(names,settingsPrefs().getInt("theme",0).coerceIn(0,5)) { d,i ->
+            settingsPrefs().edit().putInt("theme",i).apply(); if(::mainScroll.isInitialized) mainScroll.setBackgroundColor(colors[i]); d.dismiss()
+        }.setNegativeButton("انصراف",null).show()
+    }
+    private fun chooseTextSize() {
+        val labels=arrayOf("کوچک","معمولی","بزرگ","خیلی بزرگ"); val sizes=intArrayOf(14,17,20,23)
+        AlertDialog.Builder(this).setTitle("اندازه نوشتار").setSingleChoiceItems(labels,sizes.indexOf(settingsPrefs().getInt("fontSize",17)).coerceAtLeast(0)) { d,i ->
+            settingsPrefs().edit().putInt("fontSize",sizes[i]).apply(); if(::mainScroll.isInitialized) applyTextSize(mainScroll,sizes[i].toFloat()); d.dismiss()
+        }.show()
+    }
+    private fun applyTextSize(v:View,size:Float) { if(v is TextView && v !is EditText) v.textSize=size; if(v is ViewGroup) for(i in 0 until v.childCount) applyTextSize(v.getChildAt(i),size) }
+    private fun chooseNoteColor() {
+        val labels=arrayOf("سفید","کرم","آبی روشن","سبز روشن","صورتی روشن","خاکستری")
+        val colors=intArrayOf(0xFFFFFFFF.toInt(),0xFFFFF3D6.toInt(),0xFFE3F2FD.toInt(),0xFFE8F5E9.toInt(),0xFFFCE4EC.toInt(),0xFFECEFF1.toInt())
+        AlertDialog.Builder(this).setTitle("رنگ زمینه یادداشت‌ها").setItems(labels) { _,i -> settingsPrefs().edit().putInt("noteColor",colors[i]).apply(); if(::note.isInitialized) note.setBackgroundColor(colors[i]) }.show()
+    }
+    private fun chooseTypeface() {
+        val labels=arrayOf("پیش‌فرض","سریف","بدون سریف","تک‌فاصله"); val choices=arrayOf(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.SERIF,android.graphics.Typeface.SANS_SERIF,android.graphics.Typeface.MONOSPACE)
+        AlertDialog.Builder(this).setTitle("نوع قلم").setItems(labels) { _,i -> settingsPrefs().edit().putInt("typeface",i).apply(); if(::mainScroll.isInitialized) applyTypeface(mainScroll,choices[i]) }.show()
+    }
+    private fun applyTypeface(v:View,f:android.graphics.Typeface) { if(v is TextView) v.typeface=f; if(v is ViewGroup) for(i in 0 until v.childCount) applyTypeface(v.getChildAt(i),f) }
+    private fun chooseStoragePath() {
+        val labels=arrayOf("حافظه داخلی برنامه","حافظه مشترک گوشی (پوشه آلارم رحیمی)")
+        AlertDialog.Builder(this).setTitle("مسیر ذخیره اطلاعات").setSingleChoiceItems(labels,settingsPrefs().getInt("storageMode",1)) { d,i ->
+            settingsPrefs().edit().putInt("storageMode",i).apply(); Toast.makeText(this,"انتخاب مسیر ذخیره ثبت شد؛ اعمال آن بر همه فایل‌ها نیازمند انتقال داده‌هاست.",Toast.LENGTH_LONG).show(); d.dismiss()
+        }.show()
+    }
+    private fun configureSecurity() {
+        val items=arrayOf("تنظیم یا تغییر رمز ورودی","زمان قفل کردن","سؤال و پاسخ بازیابی")
+        AlertDialog.Builder(this).setTitle("امنیت").setItems(items) { _,i ->
+            when(i) {
+                0 -> {
+                    val e=EditText(this).apply { hint="رمز عددی حداقل ۴ رقم"; inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD }
+                    AlertDialog.Builder(this).setTitle("رمز ورودی").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره") { _,_ ->
+                        val p=e.text.toString(); if(p.length<4) Toast.makeText(this,"رمز باید حداقل ۴ رقم باشد.",Toast.LENGTH_LONG).show()
+                        else { val h=java.security.MessageDigest.getInstance("SHA-256").digest(p.toByteArray()).joinToString(""){"%02x".format(it)}; settingsPrefs().edit().putString("passwordHash",h).apply(); Toast.makeText(this,"اثر رمز ذخیره شد؛ قفل ورودی هنوز فعال نشده است.",Toast.LENGTH_LONG).show() }
+                    }.show()
+                }
+                1 -> { val times=arrayOf("هر بار ورود","۱ دقیقه","۵ دقیقه","۱۵ دقیقه"); AlertDialog.Builder(this).setTitle("زمان قفل کردن").setItems(times) { _,n -> settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15)[n]).apply(); Toast.makeText(this,"زمان انتخاب شد؛ قفل خودکار هنوز فعال نشده است.",Toast.LENGTH_LONG).show() }.show() }
+                2 -> {
+                    val q=EditText(this).apply{hint="سؤال امنیتی"}; val a=EditText(this).apply{hint="پاسخ بازیابی"}
+                    val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(q,matchWidth());addView(a,matchWidth())}
+                    AlertDialog.Builder(this).setTitle("بازیابی رمز").setView(box).setNegativeButton("لغو",null).setPositiveButton("ذخیره") { _,_ ->
+                        if(q.text.isNotBlank()&&a.text.isNotBlank()) { val h=java.security.MessageDigest.getInstance("SHA-256").digest(a.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}; settingsPrefs().edit().putString("recoveryQuestion",q.text.toString()).putString("recoveryHash",h).apply(); Toast.makeText(this,"اطلاعات بازیابی ذخیره شد.",Toast.LENGTH_SHORT).show() }
+                    }.show()
+                }
+            }
+        }.show()
     }
 
 }
