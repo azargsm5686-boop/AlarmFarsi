@@ -257,7 +257,7 @@ watchSection = sectionTitle("کرنومتر")
         val timerPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 timerSection = sectionTitle("تایمر")
         timerPanel.addView(timerSection)
-        timerPanel.addView(Button(this).apply { text = "افزودن تایمر جدید (حداکثر ۵۰)"; setOnClickListener { createMultiTimer() } }, matchWidth())
+        timerPanel.addView(Button(this).apply { text = "افزودن تایمر جدید"; setOnClickListener { createMultiTimer() } }, matchWidth())
         timerContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         timerPanel.addView(timerContainer, matchWidth())
         renderMultiTimers()
