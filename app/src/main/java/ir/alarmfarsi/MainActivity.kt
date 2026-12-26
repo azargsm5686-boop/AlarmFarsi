@@ -263,6 +263,10 @@ aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
 
         
 val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
+        dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
+        dashboard.addView(TextView(this).apply { text = "یادآور رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 25f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 17f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         firstRow.addView(homeCard("آلارم", "alarm") { showSection(alarmPanel) }, LinearWeight())
@@ -647,6 +651,9 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
     private fun decorateSection(panel: LinearLayout, title: String, kind: String) {
         if (panel === alarmPanel && panel.childCount > 0) panel.getChildAt(0).visibility = View.GONE
         if (panel === chequePanel) chequeSection.visibility = View.GONE
+        if (panel === watchPanel) watchSection.visibility = View.GONE
+        if (panel === timerPanel) timerSection.visibility = View.GONE
+        if (panel === aboutPanel && panel.childCount > 0) panel.getChildAt(0).visibility = View.GONE
         panel.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 10, 0, 14)
             addView(ArtworkView(this@MainActivity, kind), LinearLayout.LayoutParams(64, 64).apply { gravity = Gravity.CENTER })
