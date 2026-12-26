@@ -111,11 +111,11 @@ class MainActivity : Activity() {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("فقط یک‌بار", "هر روز", "هر هفته", "روزهای انتخابی هفته")
+                listOf("فقط یک‌بار", "هر هفته", "انتخاب روزهای هفته")
             )
         }
         content.addView(repeat, matchWidth())
-        content.addView(TextView(this).apply { text = "روزهای فعال آلارم (برای حالت انتخابی):"; textSize = 15f }, matchWidth())
+        content.addView(TextView(this).apply { text = "روزهای فعال آلارم (برای انتخاب روزهای هفته):"; textSize = 15f }, matchWidth())
         val daysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val dayNames = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
         val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
@@ -331,9 +331,8 @@ class MainActivity : Activity() {
         }
 
         val mode = when (repeat.selectedItemPosition) {
-            1 -> "daily"
-            2 -> "weekly"
-            3 -> "weekdays"
+            1 -> "weekly"
+            2 -> "weekdays"
             else -> "once"
         }
         val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
