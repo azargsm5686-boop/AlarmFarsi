@@ -22,5 +22,13 @@ class BootReceiver : BroadcastReceiver() {
             AlarmStore.schedule(context, item)
         }
         AlarmStore.save(context, items)
+        val reminders = ChequeReminderStore.load(context)
+        val reminderIterator = reminders.iterator()
+        while (reminderIterator.hasNext()) {
+            val reminder = reminderIterator.next()
+            if (reminder.at <= now) reminderIterator.remove()
+            else ChequeReminderStore.schedule(context, reminder)
+        }
+        ChequeReminderStore.save(context, reminders)
     }
 }
