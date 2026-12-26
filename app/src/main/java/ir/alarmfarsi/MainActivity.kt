@@ -63,7 +63,7 @@ class MainActivity : Activity() {
             setPadding(22, 24, 22, 28)
         }
         content.addView(TextView(this).apply {
-            text = "⏰  یادآور فارسی"
+            text = "یادآور فارسی"
             textSize = 25f
             gravity = Gravity.CENTER
         }, matchWidth())
@@ -77,12 +77,12 @@ class MainActivity : Activity() {
             text = "تنظیم آلارم جدید"
             textSize = 19f
         }, matchWidth())
-        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 24f; gravity = Gravity.CENTER; setSingleLine(true); setText("08"); textDirection = View.TEXT_DIRECTION_LTR }
-        minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 24f; gravity = Gravity.CENTER; setSingleLine(true); setText("00"); textDirection = View.TEXT_DIRECTION_LTR }
-        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 60, 1f))
+        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("08"); textDirection = View.TEXT_DIRECTION_LTR; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("00"); textDirection = View.TEXT_DIRECTION_LTR; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 54, 1f))
         timeRow.addView(TextView(this).apply { text = ":"; textSize = 30f; gravity = Gravity.CENTER })
-        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 76, 1f))
+        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 54, 1f))
         content.addView(timeRow, matchWidth())
         hourInput.requestFocus()
         hourInput.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(hourInput, InputMethodManager.SHOW_IMPLICIT) }
@@ -118,7 +118,7 @@ class MainActivity : Activity() {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("فقط یک‌بار", "روزهای هفته")
+                listOf("فقط یک‌بار", "انتخاب روزهای هفته")
             )
         }
         content.addView(repeat, matchWidth())
@@ -254,12 +254,12 @@ class MainActivity : Activity() {
         val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        firstRow.addView(homeCard("آلارم", "⏰") { mainScroll.smoothScrollTo(0, alarmSection.top) }, LinearWeight())
-        firstRow.addView(homeCard("یادآوری چک", "🧾") { mainScroll.smoothScrollTo(0, chequeSection.top) }, LinearWeight())
+        firstRow.addView(homeCard("آلارم", "alarm") { mainScroll.smoothScrollTo(0, alarmSection.top) }, LinearWeight())
+        firstRow.addView(homeCard("یادآوری چک", "cheque") { mainScroll.smoothScrollTo(0, chequeSection.top) }, LinearWeight())
         dashboard.addView(firstRow, matchWidth())
         val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        secondRow.addView(homeCard("کرنومتر", "⏱") { mainScroll.smoothScrollTo(0, watchSection.top) }, LinearWeight())
-        secondRow.addView(homeCard("تایمر", "⌛") { mainScroll.smoothScrollTo(0, timerSection.top) }, LinearWeight())
+        secondRow.addView(homeCard("کرنومتر", "stopwatch") { mainScroll.smoothScrollTo(0, watchSection.top) }, LinearWeight())
+        secondRow.addView(homeCard("تایمر", "timer") { mainScroll.smoothScrollTo(0, timerSection.top) }, LinearWeight())
         dashboard.addView(secondRow, matchWidth())
         content.addView(dashboard, 2)
         mainScroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
