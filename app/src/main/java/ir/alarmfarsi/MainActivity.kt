@@ -51,6 +51,9 @@ class MainActivity : Activity() {
     private var selectedDate: Calendar? = null
     private var watchRunning = false
     private var countdown: CountDownTimer? = null
+    private lateinit var birthdayPanel: LinearLayout
+    private lateinit var sportPanel: LinearLayout
+    private var sportDay = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,8 +75,25 @@ class MainActivity : Activity() {
         }, matchWidth())
         content.addView(TextView(this).apply {
             text = jalaliToday()
+            textSize = 25f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(0xFF17324D.toInt())
+            setPadding(0, 10, 0, 2)
+        }, matchWidth())
+        content.addView(TextView(this).apply {
+            text = gregorianToday()
             textSize = 16f
             gravity = Gravity.CENTER
+            setTextColor(0xFF527080.toInt())
+        }, matchWidth())
+        content.addView(TextView(this).apply {
+            text = "ساعت " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            textSize = 29f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(0xFF087E8B.toInt())
+            setPadding(0, 3, 0, 14)
         }, matchWidth())
 
                 val alarmPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -264,8 +284,14 @@ timerSection = sectionTitle("تایمر")
         addBackButton(aboutPanel)
 aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
         aboutPanel.addView(TextView(this).apply {
-            text = "سازنده: فروشگاه موبایل رحیمی تبریز\nwww.tabvar.blogfa.com"
-            textSize = 15f; gravity = Gravity.CENTER
+            text = "سازنده: فروشگاه موبایل رحیمی تبریز"
+            textSize = 17f; gravity = Gravity.CENTER
+        }, matchWidth())
+        aboutPanel.addView(Button(this).apply {
+            text = "www.tabvar.blogfa.com"
+            textSize = 17f
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF087E8B.toInt()))
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) }
         }, matchWidth())
 
@@ -280,13 +306,103 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
         secondRow.addView(homeCard("کرنومتر", "stopwatch") { showSection(watchPanel) }, LinearWeight())
         secondRow.addView(homeCard("تایمر", "timer") { showSection(timerPanel) }, LinearWeight())
         dashboard.addView(secondRow, matchWidth())
+        val thirdRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        thirdRow.addView(homeCard("تولد عزیزان", "birthday") { showSection(birthdayPanel) }, LinearWeight())
+        thirdRow.addView(homeCard("برنامه ورزشی", "sport") { showSection(sportPanel) }, LinearWeight())
+        dashboard.addView(thirdRow, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "سازنده: فروشگاه موبایل رحیمی تبریز"; textSize = 14f; gravity = Gravity.CENTER; setPadding(0, 14, 0, 2) }, matchWidth())
+        dashboard.addView(Button(this).apply {
+            text = "www.tabvar.blogfa.com"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF087E8B.toInt()))
+            setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) }
+        }, matchWidth())
         homePanel = dashboard
         content.addView(dashboard, matchWidth())
         alarmPanel.addView(alarmsPanel, matchWidth())
-        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel)
+        birthdayPanel = buildBirthdayPanel()
+        sportPanel = buildSportPanel()
+        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel, birthdayPanel, sportPanel)
         sectionPanels.forEach { content.addView(it, matchWidth()); it.visibility = View.GONE }
         mainScroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
         setContentView(mainScroll)
+    }
+
+
+    private fun buildBirthdayPanel(): LinearLayout {
+        val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}; addBackButton(p); p.addView(sectionTitle("تولد عزیزان"))
+        val n=EditText(this).apply{hint="نام عزیز"}; val m=EditText(this).apply{hint="ماه تولد (۱ تا ۱۲)";inputType=2}; val d=EditText(this).apply{hint="روز تولد";inputType=2}
+        p.addView(n,matchWidth());p.addView(m,matchWidth());p.addView(d,matchWidth())
+        val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        p.addView(Button(this).apply{text="ثبت تولد";setOnClickListener{
+            val mm=m.text.toString().toIntOrNull();val dd=d.text.toString().toIntOrNull();val name=n.text.toString().trim()
+            if(name.isBlank()||mm==null||mm !in 1..12||dd==null||dd !in 1..31)Toast.makeText(this@MainActivity,"اطلاعات تولد معتبر نیست.",0).show()
+            else{val a=ExtraFeatureStore.birthdays(this@MainActivity);a.add(Birthday((a.maxOfOrNull{it.id}?:0)+1,name,mm,dd));ExtraFeatureStore.saveBirthdays(this@MainActivity,a);n.setText("");m.setText("");d.setText("");drawBirthdays(list)}
+        }},matchWidth())
+        drawBirthdays(list);p.addView(list,matchWidth());return p
+    }
+    private fun drawBirthdays(list:LinearLayout){
+        list.removeAllViews();val months=listOf("","فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
+        ExtraFeatureStore.birthdays(this).sortedWith(compareBy<Birthday>{it.month}.thenBy{it.day}).forEach{b->
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            row.addView(TextView(this).apply{text=b.name+" · "+b.day+" "+months[b.month];textSize=16f},LinearWeight())
+            row.addView(Button(this).apply{text="حذف";setOnClickListener{val a=ExtraFeatureStore.birthdays(this@MainActivity);a.removeAll{it.id==b.id};ExtraFeatureStore.saveBirthdays(this@MainActivity,a);drawBirthdays(list)}});list.addView(row,matchWidth())
+        }
+        if(list.childCount==0)list.addView(TextView(this).apply{text="تولدی ثبت نشده است"})
+    }
+    private fun buildSportPanel():LinearLayout{
+        val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};addBackButton(p);p.addView(sectionTitle("برنامه ورزشی هفتگی"))
+        val days=listOf("شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه")
+        val picker=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,days);onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(parent:android.widget.AdapterView<*>?){}
+            override fun onItemSelected(parent:android.widget.AdapterView<*>?,v:View?,pos:Int,id:Long){sportDay=pos+1;refreshSport(p)}
+        }}
+        p.addView(picker,matchWidth())
+        p.addView(Button(this).apply{text="تنظیم حداکثر ۱۰ حرکت";setOnClickListener{editSport(p)}},matchWidth())
+        p.addView(Button(this).apply{text="تاریخچه و نمودار پیشرفت";setOnClickListener{sportHistory()}},matchWidth())
+        refreshSport(p);return p
+    }
+    private fun refreshSport(p:LinearLayout){
+        p.findViewWithTag<View>("sports_today")?.let{p.removeView(it)}
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;tag="sports_today"}
+        val moves=ExtraFeatureStore.plans(this)[sportDay]?: mutableListOf()
+        box.addView(TextView(this).apply{text="حرکات امروز: "+moves.size;textSize=17f},matchWidth())
+        moves.forEach{move->val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            row.addView(TextView(this).apply{text=move.name+" · "+move.sets+" نوبت × "+move.reps;textSize=14f},LinearWeight())
+            row.addView(Button(this).apply{text="ثبت";setOnClickListener{logMove(move)}});box.addView(row,matchWidth())}
+        box.addView(Button(this).apply{text="انجام شد ✓";setOnClickListener{
+            val a=ExtraFeatureStore.sessions(this@MainActivity);a.add(SportSession(sportDay,System.currentTimeMillis(),"__DONE__",1,1));ExtraFeatureStore.saveSessions(this@MainActivity,a)
+            val next=if(sportDay==7)1 else sportDay+1;Toast.makeText(this@MainActivity,"تمرین ثبت شد. روز بعد: "+daysName(next),Toast.LENGTH_LONG).show()
+        }},matchWidth())
+        box.addView(TextView(this).apply{text="روز بعد در نوبت: "+daysName(if(sportDay==7)1 else sportDay+1);gravity=Gravity.CENTER},matchWidth());p.addView(box,matchWidth())
+    }
+    private fun daysName(d:Int)=listOf("شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه")[d-1]
+    private fun editSport(p:LinearLayout){
+        val old=ExtraFeatureStore.plans(this)[sportDay]?:mutableListOf()
+        val e=EditText(this).apply{hint="هر خط: نام حرکت | نوبت | تکرار هر نوبت";minLines=8;gravity=Gravity.TOP or Gravity.RIGHT;setText(old.joinToString("\n"){it.name+" | "+it.sets+" | "+it.reps})}
+        AlertDialog.Builder(this).setTitle("حداکثر ۱۰ حرکت").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
+            val lines=e.text.toString().lines().filter{it.isNotBlank()};if(lines.size>10){Toast.makeText(this,"حداکثر ۱۰ حرکت",0).show();return@setPositiveButton}
+            val moves=mutableListOf<SportMove>();for(line in lines){val x=line.split("|").map{it.trim()};val a=x.getOrNull(1)?.toIntOrNull();val b=x.getOrNull(2)?.toIntOrNull()
+                if(x.size!=3||x[0].isBlank()||a==null||a !in 1..100||b==null||b !in 1..1000){Toast.makeText(this,"قالب: نام | نوبت | تکرار",1).show();return@setPositiveButton}
+                moves.add(SportMove(x[0],a,b))}
+            val plans=ExtraFeatureStore.plans(this);plans[sportDay]=moves;ExtraFeatureStore.savePlans(this,plans);refreshSport(p)
+        }.show()
+    }
+    private fun logMove(move:SportMove){
+        val a=EditText(this).apply{hint="تعداد نوبت";inputType=2;setText(move.sets.toString())};val b=EditText(this).apply{hint="تکرار در هر نوبت";inputType=2;setText(move.reps.toString())}
+        val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(a,matchWidth());addView(b,matchWidth())}
+        AlertDialog.Builder(this).setTitle("ثبت "+move.name).setView(v).setNegativeButton("لغو",null).setPositiveButton("ثبت انجام شد"){_,_->
+            val sets=a.text.toString().toIntOrNull();val reps=b.text.toString().toIntOrNull()
+            if(sets==null||sets !in 1..100||reps==null||reps !in 1..1000)Toast.makeText(this,"عدد معتبر وارد کن",0).show()
+            else{val all=ExtraFeatureStore.sessions(this);all.add(SportSession(sportDay,System.currentTimeMillis(),move.name,sets,reps));ExtraFeatureStore.saveSessions(this,all);Toast.makeText(this,"ثبت شد",0).show()}
+        }.show()
+    }
+    private fun sportHistory(){
+        val all=ExtraFeatureStore.sessions(this);val now=System.currentTimeMillis()
+        fun sum(days:Long)=all.filter{it.moveName!="__DONE__"&&now-it.at<=days*86400000L}.sumOf{it.sets*it.reps}
+        val msg="تکرار ثبت‌شده\nهفته: "+sum(7)+"\nماه: "+sum(30)+"\nسال: "+sum(365)+"\nروزهای تکمیل‌شده: "+all.count{it.moveName=="__DONE__"}
+        val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(18,12,18,8);addView(TextView(this).apply{text=msg;textSize=17f},matchWidth())}
+        val graph=object:View(this){val paint=android.graphics.Paint(3);override fun onDraw(c:android.graphics.Canvas){val vals=listOf(sum(7),sum(30),sum(365)).map{it.toFloat()};val max=(vals.maxOrNull()?:1f).coerceAtLeast(1f);vals.forEachIndexed{i,n->val w=width/4f;val h=(height-50)*n/max;paint.color=0xFF159A9C.toInt();c.drawRect(w*(i+1),height-35-h,w*(i+2)-12,height-35,paint);paint.color=0xFF17324D.toInt();paint.textSize=22f;c.drawText(listOf("هفته","ماه","سال")[i],w*(i+1),height-5f,paint)}}}
+        v.addView(graph,LinearLayout.LayoutParams(-1,220));AlertDialog.Builder(this).setTitle("پیشرفت ورزشی").setView(v).setPositiveButton("بستن",null).show()
     }
 
     private fun chooseJalaliDate() {
@@ -593,6 +709,8 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
             when (kind) {
                 "alarm" -> { c.drawCircle(0f, 0f, 29f, p); c.drawLine(0f, 0f, 0f, -18f, p); c.drawLine(0f, 0f, 17f, 8f, p); c.drawLine(-20f, -34f, -29f, -41f, p); c.drawLine(20f, -34f, 29f, -41f, p) }
                 "cheque" -> { c.drawRoundRect(-27f, -36f, 27f, 36f, 7f, 7f, p); c.drawLine(-15f, -17f, 15f, -17f, p); c.drawLine(-15f, -3f, 15f, -3f, p); c.drawLine(-15f, 11f, 4f, 11f, p); p.color = 0xFF28A6A1.toInt(); c.drawCircle(17f, 23f, 12f, p) }
+                "birthday" -> { c.drawCircle(0f,0f,28f,p); c.drawArc(-25f,-25f,25f,25f,190f,160f,false,p); c.drawLine(-16f,-35f,-25f,-43f,p); c.drawLine(16f,-35f,25f,-43f,p) }
+                "sport" -> { c.drawCircle(-13f,-28f,8f,p); c.drawLine(-10f,-17f,5f,5f,p); c.drawLine(0f,-8f,-23f,8f,p); c.drawLine(4f,4f,25f,-8f,p); c.drawLine(5f,5f,20f,29f,p); c.drawLine(5f,5f,-15f,29f,p) }
                 "stopwatch" -> { c.drawCircle(0f, 5f, 33f, p); c.drawLine(0f, -28f, 0f, -41f, p); c.drawLine(0f, 5f, 0f, -16f, p); c.drawLine(0f, 5f, 18f, 15f, p) }
                 else -> { c.drawCircle(0f, 3f, 33f, p); c.drawArc(-23f, -20f, 23f, 26f, -90f, 235f, false, p); c.drawLine(0f, -30f, 0f, -40f, p) }
             }
@@ -613,6 +731,11 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
     private fun LinearWeight(weight: Float = 1f) = LinearLayout.LayoutParams(
         0, ViewGroup.LayoutParams.WRAP_CONTENT, weight
     )
+
+    private fun gregorianToday(): String {
+        val c = Calendar.getInstance()
+        return "میلادی: %04d/%02d/%02d".format(c.get(Calendar.YEAR), c.get(Calendar.MONTH)+1, c.get(Calendar.DAY_OF_MONTH))
+    }
 
     private fun jalaliToday(): String {
         val c = Calendar.getInstance()
