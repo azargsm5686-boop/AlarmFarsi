@@ -85,9 +85,9 @@ alarmPanel.addView(TextView(this).apply {
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("08"); textDirection = View.TEXT_DIRECTION_LTR; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("00"); textDirection = View.TEXT_DIRECTION_LTR; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 48, 1f))
-        timeRow.addView(TextView(this).apply { text = ":"; textSize = 24f; gravity = Gravity.CENTER })
         timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 48, 1f))
+        timeRow.addView(TextView(this).apply { text = ":"; textSize = 24f; gravity = Gravity.CENTER })
+        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 48, 1f))
         alarmPanel.addView(timeRow, matchWidth())
 
         selectedDateLabel = TextView(this).apply {
@@ -174,9 +174,9 @@ chequeSection = sectionTitle("یادآوری چک‌ها")
         val chequeTimeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         chequeHourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("09") }
         chequeMinuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("00") }
-        chequeTimeRow.addView(chequeMinuteInput, LinearLayout.LayoutParams(0, 48, 1f))
-        chequeTimeRow.addView(TextView(this).apply { text = ":"; textSize = 22f; gravity = Gravity.CENTER })
         chequeTimeRow.addView(chequeHourInput, LinearLayout.LayoutParams(0, 48, 1f))
+        chequeTimeRow.addView(TextView(this).apply { text = ":"; textSize = 22f; gravity = Gravity.CENTER })
+        chequeTimeRow.addView(chequeMinuteInput, LinearLayout.LayoutParams(0, 48, 1f))
         chequePanel.addView(TextView(this).apply { text = "ساعت یادآوری چک"; gravity = Gravity.CENTER; textSize = 14f }, matchWidth())
         chequePanel.addView(chequeTimeRow, matchWidth())
         var chequeDate: Calendar? = null
