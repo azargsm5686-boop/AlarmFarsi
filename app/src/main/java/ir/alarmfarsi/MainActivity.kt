@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var chequeHourInput: EditText
     private lateinit var chequeMinuteInput: EditText
     private lateinit var mainScroll: ScrollView
+    private lateinit var homePanel: View
+    private lateinit var sectionPanels: List<View>
     private lateinit var chequeSection: View
     private lateinit var alarmSection: View
     private lateinit var watchSection: View
@@ -74,31 +76,31 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }, matchWidth())
 
-        content.addView(TextView(this).apply {
+                val alarmPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addBackButton(alarmPanel)
+alarmPanel.addView(TextView(this).apply {
             text = "تنظیم آلارم جدید"
             textSize = 19f
         }, matchWidth())
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         hourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("08"); textDirection = View.TEXT_DIRECTION_LTR; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         minuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("00"); textDirection = View.TEXT_DIRECTION_LTR; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 54, 1f))
-        timeRow.addView(TextView(this).apply { text = ":"; textSize = 30f; gravity = Gravity.CENTER })
-        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 54, 1f))
-        content.addView(timeRow, matchWidth())
-        hourInput.requestFocus()
-        hourInput.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(hourInput, InputMethodManager.SHOW_IMPLICIT) }
+        timeRow.addView(minuteInput, LinearLayout.LayoutParams(0, 48, 1f))
+        timeRow.addView(TextView(this).apply { text = ":"; textSize = 24f; gravity = Gravity.CENTER })
+        timeRow.addView(hourInput, LinearLayout.LayoutParams(0, 48, 1f))
+        alarmPanel.addView(timeRow, matchWidth())
 
         selectedDateLabel = TextView(this).apply {
             text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
             textSize = 14f
             gravity = Gravity.CENTER
         }
-        content.addView(selectedDateLabel, matchWidth())
-        content.addView(Button(this).apply {
+        alarmPanel.addView(selectedDateLabel, matchWidth())
+        alarmPanel.addView(Button(this).apply {
             text = "انتخاب تاریخ در ماه‌های آینده"
             setOnClickListener { chooseJalaliDate() }
         }, matchWidth())
-        content.addView(Button(this).apply {
+        alarmPanel.addView(Button(this).apply {
             text = "پاک کردن تاریخ انتخابی"
             setOnClickListener {
                 selectedDate = null
@@ -113,18 +115,18 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP or Gravity.RIGHT
             textSize = 17f
         }
-        content.addView(note, matchWidth())
+        alarmPanel.addView(note, matchWidth())
 
         repeat = Spinner(this).apply {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("فقط یک‌بار", "انتخاب روزهای هفته")
+                listOf("فقط یک‌بار", "روزهای هفته")
             )
         }
-        content.addView(repeat, matchWidth())
+        alarmPanel.addView(repeat, matchWidth())
         val daysTitle = TextView(this).apply { text = "روزهای فعال آلارم:"; textSize = 15f; visibility = View.GONE }
-        content.addView(daysTitle, matchWidth())
+        alarmPanel.addView(daysTitle, matchWidth())
         val daysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val dayNames = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
         val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
@@ -134,7 +136,7 @@ class MainActivity : Activity() {
             daysRow.addView(cb, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         daysRow.visibility = View.GONE
-        content.addView(daysRow, matchWidth())
+        alarmPanel.addView(daysRow, matchWidth())
         repeat.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -144,8 +146,8 @@ class MainActivity : Activity() {
             }
         }
         soundLabel = TextView(this).apply { text = "آهنگ: صدای پیش‌فرض گوشی"; textSize = 15f }
-        content.addView(soundLabel, matchWidth())
-        content.addView(Button(this).apply {
+        alarmPanel.addView(soundLabel, matchWidth())
+        alarmPanel.addView(Button(this).apply {
             text = "انتخاب آهنگ این آلارم"
             setOnClickListener {
                 val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
@@ -159,27 +161,30 @@ class MainActivity : Activity() {
             }
         }, matchWidth())
 
-        content.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
-        chequeSection = sectionTitle("یادآوری چک‌ها")
-        content.addView(chequeSection)
+        alarmPanel.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
+        
+        val chequePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addBackButton(chequePanel)
+chequeSection = sectionTitle("یادآوری چک‌ها")
+        chequePanel.addView(chequeSection)
         val chequeTitle = EditText(this).apply { hint = "عنوان چک یا توضیح"; textSize = 16f }
-        content.addView(chequeTitle, matchWidth())
+        chequePanel.addView(chequeTitle, matchWidth())
         val chequeDateLabel = TextView(this).apply { text = "تاریخ سررسید انتخاب نشده"; textSize = 15f; gravity = Gravity.CENTER }
-        content.addView(chequeDateLabel, matchWidth())
-        val chequeTimeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        chequePanel.addView(chequeDateLabel, matchWidth())
+        val chequeTimeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         chequeHourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("09") }
         chequeMinuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("00") }
-        chequeTimeRow.addView(chequeHourInput, LinearLayout.LayoutParams(0, 56, 1f))
+        chequeTimeRow.addView(chequeMinuteInput, LinearLayout.LayoutParams(0, 48, 1f))
         chequeTimeRow.addView(TextView(this).apply { text = ":"; textSize = 22f; gravity = Gravity.CENTER })
-        chequeTimeRow.addView(chequeMinuteInput, LinearLayout.LayoutParams(0, 56, 1f))
-        content.addView(TextView(this).apply { text = "ساعت یادآوری چک"; gravity = Gravity.CENTER; textSize = 14f }, matchWidth())
-        content.addView(chequeTimeRow, matchWidth())
+        chequeTimeRow.addView(chequeHourInput, LinearLayout.LayoutParams(0, 48, 1f))
+        chequePanel.addView(TextView(this).apply { text = "ساعت یادآوری چک"; gravity = Gravity.CENTER; textSize = 14f }, matchWidth())
+        chequePanel.addView(chequeTimeRow, matchWidth())
         var chequeDate: Calendar? = null
-        content.addView(Button(this).apply {
+        chequePanel.addView(Button(this).apply {
             text = "انتخاب تاریخ شمسی چک"
             setOnClickListener { chooseChequeDate { chosen, jalali -> chequeDate = chosen; chequeDateLabel.text = "سررسید: " + jalali + " شمسی" } }
         }, matchWidth())
-        content.addView(Button(this).apply {
+        chequePanel.addView(Button(this).apply {
             text = "ثبت یادآوری چک"
             setOnClickListener {
                 val title = chequeTitle.text.toString().trim()
@@ -200,21 +205,27 @@ class MainActivity : Activity() {
             }
         }, matchWidth())
         chequeRemindersList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(chequeRemindersList, matchWidth())
+        chequePanel.addView(chequeRemindersList, matchWidth())
 
-        alarmSection = sectionTitle("آلارم‌های ثبت‌شده")
-        content.addView(alarmSection)
+        
+        val alarmsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addBackButton(alarmsPanel)
+alarmSection = sectionTitle("آلارم‌های ثبت‌شده")
+        alarmsPanel.addView(alarmSection)
         alarmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(alarmList, matchWidth())
+        alarmsPanel.addView(alarmList, matchWidth())
 
-        watchSection = sectionTitle("کرنومتر")
-        content.addView(watchSection)
+        
+        val watchPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addBackButton(watchPanel)
+watchSection = sectionTitle("کرنومتر")
+        watchPanel.addView(watchSection)
         watch = Chronometer(this).apply {
             textSize = 25f
             gravity = Gravity.CENTER
             setBase(SystemClock.elapsedRealtime())
         }
-        content.addView(watch, matchWidth())
+        watchPanel.addView(watch, matchWidth())
         val watchButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         watchButtons.addView(Button(this).apply {
             text = "شروع / توقف"
@@ -231,38 +242,49 @@ class MainActivity : Activity() {
                 watchRunning = false
             }
         }, LinearWeight())
-        content.addView(watchButtons, matchWidth())
+        watchPanel.addView(watchButtons, matchWidth())
 
-        timerSection = sectionTitle("تایمر")
-        content.addView(timerSection)
+        
+        val timerPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addBackButton(timerPanel)
+timerSection = sectionTitle("تایمر")
+        timerPanel.addView(timerSection)
         timerLabel = TextView(this).apply {
             text = "تایمر آماده است"
             textSize = 18f
             gravity = Gravity.CENTER
         }
-        content.addView(timerLabel, matchWidth())
+        timerPanel.addView(timerLabel, matchWidth())
         val timerButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         timerButtons.addView(Button(this).apply { text = "تنظیم تایمر (دقیقه)"; setOnClickListener { showTimerDialog() } }, LinearWeight())
         timerButtons.addView(Button(this).apply { text = "صفر کردن تایمر"; setOnClickListener { countdown?.cancel(); countdown = null; timerLabel.text = "تایمر آماده است" } }, LinearWeight())
-        content.addView(timerButtons, matchWidth())
-        content.addView(sectionTitle("دربارهٔ برنامه"))
-        content.addView(TextView(this).apply {
+        timerPanel.addView(timerButtons, matchWidth())
+        
+        val aboutPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addBackButton(aboutPanel)
+aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
+        aboutPanel.addView(TextView(this).apply {
             text = "سازنده: فروشگاه موبایل رحیمی تبریز\nwww.tabvar.blogfa.com"
             textSize = 15f; gravity = Gravity.CENTER
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) }
         }, matchWidth())
 
-        val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
+        
+val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        firstRow.addView(homeCard("آلارم", "alarm") { mainScroll.smoothScrollTo(0, alarmSection.top) }, LinearWeight())
-        firstRow.addView(homeCard("یادآوری چک", "cheque") { mainScroll.smoothScrollTo(0, chequeSection.top) }, LinearWeight())
+        firstRow.addView(homeCard("آلارم", "alarm") { showSection(alarmPanel) }, LinearWeight())
+        firstRow.addView(homeCard("یادآوری چک", "cheque") { showSection(chequePanel) }, LinearWeight())
         dashboard.addView(firstRow, matchWidth())
         val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        secondRow.addView(homeCard("کرنومتر", "stopwatch") { mainScroll.smoothScrollTo(0, watchSection.top) }, LinearWeight())
-        secondRow.addView(homeCard("تایمر", "timer") { mainScroll.smoothScrollTo(0, timerSection.top) }, LinearWeight())
+        secondRow.addView(homeCard("کرنومتر", "stopwatch") { showSection(watchPanel) }, LinearWeight())
+        secondRow.addView(homeCard("تایمر", "timer") { showSection(timerPanel) }, LinearWeight())
         dashboard.addView(secondRow, matchWidth())
-        content.addView(dashboard, 2)
+        homePanel = dashboard
+        content.addView(dashboard, matchWidth())
+        alarmPanel.addView(alarmsPanel, matchWidth())
+        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel)
+        sectionPanels.forEach { content.addView(it, matchWidth()); it.visibility = View.GONE }
         mainScroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
         setContentView(mainScroll)
     }
@@ -524,6 +546,22 @@ class MainActivity : Activity() {
                     }.start()
                 }
             }.show()
+    }
+
+    private fun addBackButton(panel: LinearLayout) {
+        panel.addView(Button(this).apply { text = "بازگشت به صفحهٔ اصلی"; setOnClickListener { showHome() } }, matchWidth())
+    }
+
+    private fun showHome() {
+        sectionPanels.forEach { it.visibility = View.GONE }
+        homePanel.visibility = View.VISIBLE
+        mainScroll.post { mainScroll.scrollTo(0, 0) }
+    }
+
+    private fun showSection(panel: View) {
+        homePanel.visibility = View.GONE
+        sectionPanels.forEach { it.visibility = if (it === panel) View.VISIBLE else View.GONE }
+        mainScroll.post { mainScroll.scrollTo(0, 0) }
     }
 
     private fun homeCard(label: String, kind: String, action: () -> Unit): View {
