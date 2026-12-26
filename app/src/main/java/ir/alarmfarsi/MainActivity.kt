@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var watch: Chronometer
     private lateinit var timerLabel: TextView
     private lateinit var selectedDateLabel: TextView
+    private lateinit var chequeHourInput: EditText
+    private lateinit var chequeMinuteInput: EditText
     private var selectedDate: Calendar? = null
     private var watchRunning = false
     private var countdown: CountDownTimer? = null
@@ -115,7 +117,8 @@ class MainActivity : Activity() {
             )
         }
         content.addView(repeat, matchWidth())
-        content.addView(TextView(this).apply { text = "روزهای فعال آلارم (برای انتخاب روزهای هفته):"; textSize = 15f }, matchWidth())
+        val daysTitle = TextView(this).apply { text = "روزهای فعال آلارم:"; textSize = 15f; visibility = View.GONE }
+        content.addView(daysTitle, matchWidth())
         val daysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val dayNames = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
         val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
@@ -124,7 +127,16 @@ class MainActivity : Activity() {
             dayChecks.add(cb)
             daysRow.addView(cb, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
+        daysRow.visibility = View.GONE
         content.addView(daysRow, matchWidth())
+        repeat.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val visible = if (position == 1) View.VISIBLE else View.GONE
+                daysTitle.visibility = visible
+                daysRow.visibility = visible
+            }
+        }
         soundLabel = TextView(this).apply { text = "آهنگ: صدای پیش‌فرض گوشی"; textSize = 15f }
         content.addView(soundLabel, matchWidth())
         content.addView(Button(this).apply {
@@ -147,6 +159,14 @@ class MainActivity : Activity() {
         content.addView(chequeTitle, matchWidth())
         val chequeDateLabel = TextView(this).apply { text = "تاریخ سررسید انتخاب نشده"; textSize = 15f; gravity = Gravity.CENTER }
         content.addView(chequeDateLabel, matchWidth())
+        val chequeTimeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        chequeHourInput = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("09") }
+        chequeMinuteInput = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 20f; gravity = Gravity.CENTER; setSingleLine(true); setText("00") }
+        chequeTimeRow.addView(chequeHourInput, LinearLayout.LayoutParams(0, 56, 1f))
+        chequeTimeRow.addView(TextView(this).apply { text = ":"; textSize = 22f; gravity = Gravity.CENTER })
+        chequeTimeRow.addView(chequeMinuteInput, LinearLayout.LayoutParams(0, 56, 1f))
+        content.addView(TextView(this).apply { text = "ساعت یادآوری چک"; gravity = Gravity.CENTER; textSize = 14f }, matchWidth())
+        content.addView(chequeTimeRow, matchWidth())
         var chequeDate: Calendar? = null
         content.addView(Button(this).apply {
             text = "انتخاب تاریخ شمسی چک"
@@ -159,7 +179,11 @@ class MainActivity : Activity() {
                 val date = chequeDate
                 if (title.isBlank() || date == null) Toast.makeText(this@MainActivity, "عنوان و تاریخ چک را وارد کن.", Toast.LENGTH_SHORT).show()
                 else {
-                    val due = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+                    val ch = chequeHourInput.text.toString().toIntOrNull()
+                    val cm = chequeMinuteInput.text.toString().toIntOrNull()
+                    if (ch == null || ch !in 0..23 || cm == null || cm !in 0..59) { Toast.makeText(this@MainActivity, "ساعت یادآوری معتبر نیست.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                    val due = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, ch); set(Calendar.MINUTE, cm); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+                    if (due.timeInMillis <= System.currentTimeMillis()) { Toast.makeText(this@MainActivity, "زمان یادآوری باید در آینده باشد.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
                     val entries = ChequeReminderStore.load(this@MainActivity)
                     val id = (entries.maxOfOrNull { it.id } ?: 0) + 1
                     val reminder = ChequeReminder(id, title, due.timeInMillis)
@@ -438,7 +462,7 @@ class MainActivity : Activity() {
             val c = Calendar.getInstance().apply { timeInMillis = reminder.at }
             val j = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH)+1, c.get(Calendar.DAY_OF_MONTH))
             val dateText = "%04d/%02d/%02d".format(j[0],j[1],j[2])
-            row.addView(TextView(this).apply { text = reminder.title + " · سررسید " + dateText; textSize = 15f }, LinearWeight(1f))
+            row.addView(TextView(this).apply { text = reminder.title + " · سررسید " + dateText + " · " + "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); textSize = 15f }, LinearWeight(1f))
             row.addView(Button(this).apply {
                 text = "حذف"
                 setOnClickListener {
