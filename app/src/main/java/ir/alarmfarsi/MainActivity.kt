@@ -306,26 +306,56 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
 
 
     private fun buildBirthdayPanel(): LinearLayout {
-        val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}; p.addView(sectionTitle("تولد عزیزان"))
-        val n=EditText(this).apply{hint="نام عزیز"}; val m=EditText(this).apply{hint="ماه تولد (۱ تا ۱۲)";inputType=2}; val d=EditText(this).apply{hint="روز تولد";inputType=2}
-        p.addView(n,matchWidth());p.addView(m,matchWidth());p.addView(d,matchWidth())
+        val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        p.addView(sectionTitle("تولد عزیزان"))
+        val n=EditText(this).apply{hint="نام عزیز";textSize=17f}
+        val y=EditText(this).apply{hint="سال تولد شمسی";inputType=2;textSize=17f}
+        val m=EditText(this).apply{hint="ماه تولد";inputType=2;textSize=17f}
+        val d=EditText(this).apply{hint="روز تولد";inputType=2;textSize=17f}
+        val h=visibleTimeField("ساعت","09");val min=visibleTimeField("دقیقه","00")
+        val time=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;layoutDirection=View.LAYOUT_DIRECTION_LTR}
+        time.addView(h,LinearLayout.LayoutParams(82,58));time.addView(TextView(this).apply{text=":";textSize=28f;gravity=Gravity.CENTER;setTextColor(0xFF102A43.toInt())},LinearLayout.LayoutParams(34,58));time.addView(min,LinearLayout.LayoutParams(82,58))
+        val soundText=TextView(this).apply{text="آهنگ مخصوص: صدای پیش‌فرض";gravity=Gravity.CENTER}
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        listOf(n,y,m,d).forEach{p.addView(it,matchWidth())}
+        p.addView(TextView(this).apply{text="ساعت یادآوری";gravity=Gravity.CENTER},matchWidth());p.addView(time,matchWidth())
+        p.addView(soundText,matchWidth())
+        p.addView(Button(this).apply{text="انتخاب آهنگ مخصوص";setOnClickListener{
+            val pick=Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply{putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM);putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,"آهنگ تولد");putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)}
+            startActivityForResult(pick,732)
+        }},matchWidth())
         p.addView(Button(this).apply{text="ثبت تولد";setOnClickListener{
-            val mm=m.text.toString().toIntOrNull();val dd=d.text.toString().toIntOrNull();val name=n.text.toString().trim()
-            if(name.isBlank()||mm==null||mm !in 1..12||dd==null||dd !in 1..31)Toast.makeText(this@MainActivity,"اطلاعات تولد معتبر نیست.",0).show()
-            else{val a=ExtraFeatureStore.birthdays(this@MainActivity);a.add(Birthday((a.maxOfOrNull{it.id}?:0)+1,name,mm,dd));ExtraFeatureStore.saveBirthdays(this@MainActivity,a);n.setText("");m.setText("");d.setText("");drawBirthdays(list)}
+            val name=n.text.toString().trim();val by=y.text.toString().toIntOrNull();val mo=m.text.toString().toIntOrNull();val da=d.text.toString().toIntOrNull();val hh=h.text.toString().toIntOrNull();val mm=min.text.toString().toIntOrNull()
+            if(name.isBlank()||by==null||by !in 1200..1600||mo==null||mo !in 1..12||da==null||da !in 1..31||hh==null||hh !in 0..23||mm==null||mm !in 0..59){Toast.makeText(this@MainActivity,"اطلاعات تولد یا ساعت معتبر نیست.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            val now=Calendar.getInstance();val jy=gregorianToJalali(now.get(Calendar.YEAR),now.get(Calendar.MONTH)+1,now.get(Calendar.DAY_OF_MONTH))[0]
+            var targetYear=jy;var g=jalaliToGregorian(targetYear,mo,da)
+            var target=Calendar.getInstance().apply{set(g[0],g[1]-1,g[2],hh,mm,0);set(Calendar.MILLISECOND,0)}
+            if(target.timeInMillis<=System.currentTimeMillis()){targetYear++;g=jalaliToGregorian(targetYear,mo,da);target=Calendar.getInstance().apply{set(g[0],g[1]-1,g[2],hh,mm,0);set(Calendar.MILLISECOND,0)}}
+            if(!gregorianToJalali(g[0],g[1],g[2]).contentEquals(intArrayOf(targetYear,mo,da))){Toast.makeText(this@MainActivity,"تاریخ شمسی معتبر نیست.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            val all=ExtraFeatureStore.birthdays(this@MainActivity);val id=(all.maxOfOrNull{it.id}?:0)+1
+            val birthday=Birthday(id,name,by,mo,da,hh,mm,birthdaySoundUri);all.add(birthday);ExtraFeatureStore.saveBirthdays(this@MainActivity,all)
+            val alarmId=500000+id;val alarms=AlarmStore.load(this@MainActivity);alarms.removeAll{it.id==alarmId};alarms.add(AlarmItem(alarmId,hh,mm,"annual","",target.timeInMillis, emptyList(),birthdaySoundUri));AlarmStore.save(this@MainActivity,alarms);AlarmStore.schedule(this@MainActivity,alarms.last())
+            n.setText("");y.setText("");m.setText("");d.setText("");birthdaySoundUri="";soundText.text="آهنگ مخصوص: صدای پیش‌فرض";drawBirthdays(list)
+            Toast.makeText(this@MainActivity,"تولد ثبت شد و یادآوری سالانه تنظیم شد.",Toast.LENGTH_LONG).show()
         }},matchWidth())
         drawBirthdays(list);p.addView(list,matchWidth());return p
     }
     private fun drawBirthdays(list:LinearLayout){
-        list.removeAllViews();val months=listOf("","فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
+        list.removeAllViews()
         ExtraFeatureStore.birthdays(this).sortedWith(compareBy<Birthday>{it.month}.thenBy{it.day}).forEach{b->
-            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-            row.addView(TextView(this).apply{text=b.name+" · "+b.day+" "+months[b.month];textSize=16f},LinearWeight())
-            row.addView(Button(this).apply{text="حذف";setOnClickListener{val a=ExtraFeatureStore.birthdays(this@MainActivity);a.removeAll{it.id==b.id};ExtraFeatureStore.saveBirthdays(this@MainActivity,a);drawBirthdays(list)}});list.addView(row,matchWidth())
+            val now=Calendar.getInstance();val j=gregorianToJalali(now.get(Calendar.YEAR),now.get(Calendar.MONTH)+1,now.get(Calendar.DAY_OF_MONTH))
+            val upcoming=if(b.month<j[1]||(b.month==j[1]&&b.day<j[2]))j[0]+1 else j[0]
+            val row=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(0,8,0,8)}
+            row.addView(TextView(this).apply{text=b.name+"\nتولد: "+b.birthYear+"/"+b.month+"/"+b.day+"\nورود به سال "+(upcoming-b.birthYear+1)+" عمر · یادآوری "+String.format("%02d:%02d",b.hour,b.minute);textSize=15f})
+            row.addView(Button(this).apply{text="حذف";setOnClickListener{
+                val aid=500000+b.id;AlarmStore.cancel(this@MainActivity,aid);val alarms=AlarmStore.load(this@MainActivity);alarms.removeAll{it.id==aid};AlarmStore.save(this@MainActivity,alarms)
+                val all=ExtraFeatureStore.birthdays(this@MainActivity);all.removeAll{it.id==b.id};ExtraFeatureStore.saveBirthdays(this@MainActivity,all);drawBirthdays(list)
+            }})
+            list.addView(row,matchWidth())
         }
         if(list.childCount==0)list.addView(TextView(this).apply{text="تولدی ثبت نشده است"})
     }
+
     private fun buildSportPanel():LinearLayout{
         val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};p.addView(sectionTitle("برنامه ورزشی هفتگی"))
         val days=listOf("شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه")
@@ -463,10 +493,10 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
     @Deprecated("Legacy ringtone picker result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 731 && resultCode == Activity.RESULT_OK) {
+        if ((requestCode == 731 || requestCode == 732) && resultCode == Activity.RESULT_OK) {
             val uri = data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            selectedSoundUri = uri?.toString().orEmpty()
-            soundLabel.text = if (selectedSoundUri.isBlank()) "آهنگ: صدای پیش‌فرض گوشی" else "آهنگ اختصاصی انتخاب شد"
+            if (requestCode == 731) { selectedSoundUri = uri?.toString().orEmpty(); soundLabel.text = if (selectedSoundUri.isBlank()) "آهنگ: صدای پیش‌فرض گوشی" else "آهنگ اختصاصی انتخاب شد" }
+            else { birthdaySoundUri = uri?.toString().orEmpty(); Toast.makeText(this, "آهنگ تولد انتخاب شد", Toast.LENGTH_SHORT).show() }
         }
     }
 
