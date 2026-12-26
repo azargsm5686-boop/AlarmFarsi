@@ -81,6 +81,7 @@ class MainActivity : Activity() {
         ensureAppFolders()
         loadMultiTimers()
         buildScreen()
+        applySavedSettings()
         timerUiHandler.post(timerUiTick)
         renderAlarms()
         renderChequeReminders()
@@ -678,7 +679,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         if (entries.isEmpty()) chequeRemindersList.addView(TextView(this).apply { text = "یادآوری چکی ثبت نشده است" })
     }
 
-    private fun sharedDataRoot(): File = File(android.os.Environment.getExternalStorageDirectory(), "آلارم رحیمی")
+    private fun sharedDataRoot(): File = if (settingsPrefs().getInt("storageMode",1)==0) File(filesDir,"آلارم رحیمی") else File(android.os.Environment.getExternalStorageDirectory(),"آلارم رحیمی")
 
     private fun ensureAppFolders() {
         if (android.os.Build.VERSION.SDK_INT >= 23 &&
@@ -1062,7 +1063,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val codes=arrayOf("fa","en","de","ar","tr","ru","fr","es","zh","hi")
         AlertDialog.Builder(this).setTitle("زبان برنامه").setSingleChoiceItems(labels,codes.indexOf(settingsPrefs().getString("language","fa"))) { d,i ->
             settingsPrefs().edit().putString("language",codes[i]).apply()
-            Toast.makeText(this,"زبان انتخاب شد؛ ترجمه کامل همه متن‌های برنامه هنوز تکمیل نشده است.",Toast.LENGTH_LONG).show(); d.dismiss()
+            d.dismiss()
+            recreate()
         }.setNegativeButton("انصراف",null).show()
     }
     private fun chooseAppTheme() {
@@ -1103,10 +1105,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                     val e=EditText(this).apply { hint="رمز عددی حداقل ۴ رقم"; inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD }
                     AlertDialog.Builder(this).setTitle("رمز ورودی").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره") { _,_ ->
                         val p=e.text.toString(); if(p.length<4) Toast.makeText(this,"رمز باید حداقل ۴ رقم باشد.",Toast.LENGTH_LONG).show()
-                        else { val h=java.security.MessageDigest.getInstance("SHA-256").digest(p.toByteArray()).joinToString(""){"%02x".format(it)}; settingsPrefs().edit().putString("passwordHash",h).apply(); Toast.makeText(this,"اثر رمز ذخیره شد؛ قفل ورودی هنوز فعال نشده است.",Toast.LENGTH_LONG).show() }
+                        else { val salt=ByteArray(16).also{java.security.SecureRandom().nextBytes(it)}; val hash=deriveSecret(p,salt); settingsPrefs().edit().putString("passwordSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).putString("passwordHash",android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP)).apply(); Toast.makeText(this,"رمز ورودی فعال شد.",Toast.LENGTH_LONG).show() }
                     }.show()
                 }
-                1 -> { val times=arrayOf("هر بار ورود","۱ دقیقه","۵ دقیقه","۱۵ دقیقه"); AlertDialog.Builder(this).setTitle("زمان قفل کردن").setItems(times) { _,n -> settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15)[n]).apply(); Toast.makeText(this,"زمان انتخاب شد؛ قفل خودکار هنوز فعال نشده است.",Toast.LENGTH_LONG).show() }.show() }
+                1 -> { val times=arrayOf("هر بار خروج از برنامه","۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه"); AlertDialog.Builder(this).setTitle("زمان قفل کردن").setItems(times) { _,n -> settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15,30)[n]).apply(); Toast.makeText(this,"زمان قفل خودکار ذخیره شد.",Toast.LENGTH_LONG).show() }.show() }
                 2 -> {
                     val q=EditText(this).apply{hint="سؤال امنیتی"}; val a=EditText(this).apply{hint="پاسخ بازیابی"}
                     val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(q,matchWidth());addView(a,matchWidth())}
