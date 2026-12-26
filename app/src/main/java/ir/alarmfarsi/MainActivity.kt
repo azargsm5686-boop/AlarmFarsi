@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private lateinit var timerContainer: LinearLayout
     private data class MultiTimer(var id:Int,var name:String,var remaining:Long,var endAt:Long=0L,var running:Boolean=false)
     private val multiTimers = mutableListOf<MultiTimer>()
+    private val timerValueViews = mutableMapOf<Int, TextView>()
     private val timerUiHandler = Handler(Looper.getMainLooper())
     private val timerUiTick = object:Runnable { override fun run(){ refreshMultiTimers(); timerUiHandler.postDelayed(this,500L) } }
     private lateinit var birthdaySoundLabel: TextView
@@ -255,7 +256,7 @@ timerSection = sectionTitle("تایمر")
         timerPanel.addView(Button(this).apply { text = "افزودن تایمر جدید (حداکثر ۵۰)"; setOnClickListener { createMultiTimer() } }, matchWidth())
         timerContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         timerPanel.addView(timerContainer, matchWidth())
-        refreshMultiTimers()
+        renderMultiTimers()
         
         val aboutPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
@@ -681,6 +682,7 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
             dir.mkdirs()
             val stamp=SimpleDateFormat("yyyy-MM-dd_HH-mm-ss-SSS",Locale.US).format(java.util.Date())
             File(dir, "${prefix}_${stamp}.txt").writeText(body, Charsets.UTF_8)
+            if(prefix=="یادداشت") dir.listFiles()?.filter{it.name.startsWith("یادداشت_") && it.isFile}?.sortedByDescending{it.name}?.let{files->File(dir,"فهرست_جدیدترین_یادداشت‌ها.txt").writeText(files.joinToString("\n"){it.name},Charsets.UTF_8)}
         } catch (_:Exception) { Toast.makeText(this,"ذخیره فایل انجام نشد.",Toast.LENGTH_SHORT).show() }
     }
 
@@ -714,32 +716,40 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
             if(m==null||m !in 1..1440){Toast.makeText(this,"مدت باید بین ۱ تا ۱۴۴۰ دقیقه باشد.",Toast.LENGTH_SHORT).show();return@setPositiveButton}
             val id=(multiTimers.maxOfOrNull{it.id}?:0)+1
             val t=MultiTimer(id,name.text.toString().trim().ifBlank{"تایمر $id"},0L,System.currentTimeMillis()+m*60000L,true)
-            t.remaining=m*60000L;multiTimers.add(t);saveMultiTimers();saveTextRecord("تایمر","تایمر_${id}","${t.name}\nمدت: ${timerText(t.remaining)}");refreshMultiTimers()
+            t.remaining=m*60000L;multiTimers.add(t);saveMultiTimers();saveTextRecord("تایمر","تایمر_${id}","${t.name}\nمدت: ${timerText(t.remaining)}");renderMultiTimers()
         }.show()
     }
     private fun renameMultiTimer(t:MultiTimer) {
         val e=EditText(this).apply{setText(t.name);selectAll()}
-        AlertDialog.Builder(this).setTitle("تغییر نام تایمر").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->t.name=e.text.toString().trim().ifBlank{t.name};saveMultiTimers();refreshMultiTimers()}.show()
+        AlertDialog.Builder(this).setTitle("تغییر نام تایمر").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->t.name=e.text.toString().trim().ifBlank{t.name};saveMultiTimers();renderMultiTimers()}.show()
     }
-    private fun refreshMultiTimers() {
+    private fun renderMultiTimers() {
         if(!::timerContainer.isInitialized)return
-        timerContainer.removeAllViews()
+        timerContainer.removeAllViews(); timerValueViews.clear()
         multiTimers.sortedBy{it.id}.forEach { t ->
-            if(t.running && t.endAt<=System.currentTimeMillis()){t.running=false;t.remaining=0L;Toast.makeText(this,"${t.name}: زمان تمام شد",Toast.LENGTH_SHORT).show()}
             val card=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(10,8,10,8);background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFFEAF3F6.toInt());cornerRadius=16f;setStroke(1,0xFF9ABBC8.toInt())}}
             val head=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
             head.addView(TextView(this).apply{text="${t.name}  (#${t.id})";textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD)},LinearWeight())
             head.addView(Button(this).apply{text="نام";setOnClickListener{renameMultiTimer(t)}})
             card.addView(head,matchWidth())
-            card.addView(TextView(this).apply{text=timerText(timerRemaining(t));textSize=25f;gravity=Gravity.CENTER;setTextColor(0xFF17324D.toInt())},matchWidth())
+            val value=TextView(this).apply{text=timerText(timerRemaining(t));textSize=25f;gravity=Gravity.CENTER;setTextColor(0xFF17324D.toInt())}
+            timerValueViews[t.id]=value;card.addView(value,matchWidth())
             val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;weightSum=3f}
-            actions.addView(Button(this).apply{text=if(t.running)"توقف" else "شروع";setOnClickListener{if(t.running){t.remaining=timerRemaining(t);t.running=false}else if(t.remaining>0){t.endAt=System.currentTimeMillis()+t.remaining;t.running=true};saveMultiTimers();refreshMultiTimers()}},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
-            actions.addView(Button(this).apply{text="صفر";setOnClickListener{t.running=false;t.remaining=0L;saveMultiTimers();refreshMultiTimers()}},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
-            actions.addView(Button(this).apply{text="حذف";setOnClickListener{multiTimers.removeAll{it.id==t.id};saveMultiTimers();refreshMultiTimers()}},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+            actions.addView(Button(this).apply{text=if(t.running)"توقف" else "شروع";setOnClickListener{if(t.running){t.remaining=timerRemaining(t);t.running=false}else if(t.remaining>0){t.endAt=System.currentTimeMillis()+t.remaining;t.running=true};saveMultiTimers();renderMultiTimers()}},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+            actions.addView(Button(this).apply{text="صفر";setOnClickListener{t.running=false;t.remaining=0L;saveMultiTimers();renderMultiTimers()}},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+            actions.addView(Button(this).apply{text="حذف";setOnClickListener{multiTimers.removeAll{it.id==t.id};saveMultiTimers();renderMultiTimers()}},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
             card.addView(actions,matchWidth());timerContainer.addView(card,matchWidth())
         }
         if(multiTimers.isEmpty())timerContainer.addView(TextView(this).apply{text="هنوز تایمری ساخته نشده است";gravity=Gravity.CENTER})
-        saveMultiTimers()
+        refreshMultiTimers()
+    }
+    private fun refreshMultiTimers() {
+        var changed=false
+        multiTimers.forEach { t ->
+            if(t.running && t.endAt<=System.currentTimeMillis()){t.running=false;t.remaining=0L;changed=true;Toast.makeText(this,"${t.name}: زمان تمام شد",Toast.LENGTH_SHORT).show()}
+            timerValueViews[t.id]?.text=timerText(timerRemaining(t))
+        }
+        if(changed)saveMultiTimers()
     }
 
     private fun showTimerDialog() {
