@@ -1051,6 +1051,66 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     }
 
 
+
+    private var lockDialogShowing = false
+    override fun onStop() { super.onStop(); settingsPrefs().edit().putLong("lastBackgroundAt",System.currentTimeMillis()).apply() }
+    override fun onStart() {
+        super.onStart()
+        if(settingsPrefs().getString("passwordHash",null)!=null) {
+            val timeout=settingsPrefs().getInt("lockTimeout",0)*60000L
+            val last=settingsPrefs().getLong("lastBackgroundAt",0L)
+            if(timeout==0L || (last>0L && System.currentTimeMillis()-last>=timeout)) showUnlockDialog()
+        }
+    }
+    private fun deriveSecret(value:String,salt:ByteArray):ByteArray {
+        val spec=javax.crypto.spec.PBEKeySpec(value.toCharArray(),salt,120000,256)
+        return javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+    private fun showUnlockDialog() {
+        if(lockDialogShowing || isFinishing) return
+        lockDialogShowing=true
+        val input=EditText(this).apply { hint="رمز ورود"; inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD }
+        val dialog=AlertDialog.Builder(this).setTitle("قفل آلارم رحیمی").setMessage("برای ورود رمز را وارد کن.").setView(input).setCancelable(false).setPositiveButton("ورود",null).setNeutralButton("بازیابی رمز"){_,_->showRecoveryDialog()}.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val p=settingsPrefs()
+                    val salt=android.util.Base64.decode(p.getString("passwordSalt",""),android.util.Base64.DEFAULT)
+                    val expected=android.util.Base64.decode(p.getString("passwordHash",""),android.util.Base64.DEFAULT)
+                    if(java.security.MessageDigest.isEqual(expected,deriveSecret(input.text.toString(),salt))) {
+                        p.edit().putLong("lastBackgroundAt",0L).apply(); lockDialogShowing=false; dialog.dismiss()
+                    } else input.error="رمز نادرست است"
+                } catch(_:Exception) { input.error="اطلاعات رمز معتبر نیست" }
+            }
+        }
+        dialog.setOnDismissListener { if(lockDialogShowing) { lockDialogShowing=false; if(!isFinishing) showUnlockDialog() } }
+        dialog.show()
+    }
+    private fun showRecoveryDialog() {
+        val p=settingsPrefs(); val question=p.getString("recoveryQuestion",null)
+        if(question.isNullOrBlank()) { Toast.makeText(this,"سؤال بازیابی تنظیم نشده است.",Toast.LENGTH_LONG).show(); showUnlockDialog(); return }
+        val answer=EditText(this).apply { hint=question }
+        AlertDialog.Builder(this).setTitle("بازیابی رمز").setView(answer).setCancelable(false).setPositiveButton("بررسی"){_,_->
+            val actual=java.security.MessageDigest.getInstance("SHA-256").digest(answer.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
+            if(actual==(p.getString("recoveryHash","")?: "")) { p.edit().remove("passwordHash").remove("passwordSalt").putLong("lastBackgroundAt",0L).apply(); lockDialogShowing=false; Toast.makeText(this,"رمز حذف شد؛ رمز تازه را از تنظیمات تعیین کن.",Toast.LENGTH_LONG).show() }
+            else { Toast.makeText(this,"پاسخ بازیابی نادرست است.",Toast.LENGTH_LONG).show(); showUnlockDialog() }
+        }.setNegativeButton("بازگشت"){_,_->showUnlockDialog()}.show()
+    }
+    private fun copyFolderContents(source:File,dest:File) {
+        if(!source.exists()) return
+        dest.mkdirs()
+        source.listFiles()?.forEach { child -> val target=File(dest,child.name); if(child.isDirectory) copyFolderContents(child,target) else child.copyTo(target,true) }
+    }
+    private fun applySavedSettings() {
+        val p=settingsPrefs()
+        val colors=intArrayOf(0xFFEAF3F8.toInt(),0xFFFFF5D6.toInt(),0xFFE7F3E8.toInt(),0xFFFFEBDD.toInt(),0xFFF0EAF8.toInt(),0xFF263238.toInt())
+        mainScroll.setBackgroundColor(colors[p.getInt("theme",0).coerceIn(0,5)])
+        applyTextSize(mainScroll,p.getInt("fontSize",17).toFloat())
+        val fonts=arrayOf(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.SERIF,android.graphics.Typeface.SANS_SERIF,android.graphics.Typeface.MONOSPACE)
+        applyTypeface(mainScroll,fonts[p.getInt("typeface",0).coerceIn(0,3)])
+        if(::note.isInitialized) note.setBackgroundColor(p.getInt("noteColor",0xFFFFFFFF.toInt()))
+    }
+
     private fun settingsPrefs() = getSharedPreferences("rahimi_settings", MODE_PRIVATE)
     private fun showAppSettings() {
         val options = arrayOf("انتخاب زبان", "انتخاب تم برنامه", "اندازه نوشتار", "رنگ زمینه یادداشت‌ها", "نوع قلم", "مسیر ثبت در حافظه", "امنیت و رمز ورودی")
