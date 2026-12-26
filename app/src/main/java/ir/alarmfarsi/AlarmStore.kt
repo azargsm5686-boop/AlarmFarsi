@@ -88,13 +88,18 @@ object AlarmStore {
             when (item.repeat) {
                 "daily" -> add(Calendar.DAY_OF_YEAR, 1)
                 "weekly" -> add(Calendar.DAY_OF_YEAR, 7)
+                "annual" -> add(Calendar.YEAR, 1)
             }
         }
         if (item.repeat == "weekdays") {
             val allowed = item.days.toSet()
             do { if (next.timeInMillis <= from || next.get(Calendar.DAY_OF_WEEK) !in allowed) next.add(Calendar.DAY_OF_YEAR, 1) } while (next.get(Calendar.DAY_OF_WEEK) !in allowed || next.timeInMillis <= from)
         } else while (next.timeInMillis <= from) {
-            next.add(Calendar.DAY_OF_YEAR, if (item.repeat == "weekly") 7 else 1)
+            when (item.repeat) {
+                "weekly" -> next.add(Calendar.DAY_OF_YEAR, 7)
+                "annual" -> next.add(Calendar.YEAR, 1)
+                else -> next.add(Calendar.DAY_OF_YEAR, 1)
+            }
         }
         return next.timeInMillis
     }
