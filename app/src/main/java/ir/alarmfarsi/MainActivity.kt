@@ -1154,7 +1154,21 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun chooseStoragePath() {
         val labels=arrayOf("حافظه داخلی برنامه","حافظه مشترک گوشی (پوشه آلارم رحیمی)")
         AlertDialog.Builder(this).setTitle("مسیر ذخیره اطلاعات").setSingleChoiceItems(labels,settingsPrefs().getInt("storageMode",1)) { d,i ->
-            settingsPrefs().edit().putInt("storageMode",i).apply(); Toast.makeText(this,"انتخاب مسیر ذخیره ثبت شد؛ اعمال آن بر همه فایل‌ها نیازمند انتقال داده‌هاست.",Toast.LENGTH_LONG).show(); d.dismiss()
+            val oldRoot=sharedDataRoot()
+            if(i==1 && android.os.Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),812)
+                Toast.makeText(this,"اجازه حافظه را بده و مسیر را دوباره انتخاب کن.",Toast.LENGTH_LONG).show()
+                d.dismiss()
+                return@setSingleChoiceItems
+            }
+            val newRoot=if(i==0) File(filesDir,"آلارم رحیمی") else File(android.os.Environment.getExternalStorageDirectory(),"آلارم رحیمی")
+            try {
+                if(oldRoot.absolutePath!=newRoot.absolutePath) copyFolderContents(oldRoot,newRoot)
+                settingsPrefs().edit().putInt("storageMode",i).apply()
+                ensureAppFolders()
+                Toast.makeText(this,"مسیر ذخیره تغییر کرد و فایل‌های متنی موجود منتقل شدند.",Toast.LENGTH_LONG).show()
+            } catch(e:Exception) { Toast.makeText(this,"انتقال فایل‌ها ناموفق بود.",Toast.LENGTH_LONG).show() }
+            d.dismiss()
         }.show()
     }
     private fun configureSecurity() {
