@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private lateinit var sportPanel: LinearLayout
     private var sportDay = 1
     private var birthdaySoundUri = ""
+    private lateinit var birthdaySoundLabel: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -336,7 +337,7 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
             val all=ExtraFeatureStore.birthdays(this@MainActivity);val id=(all.maxOfOrNull{it.id}?:0)+1
             val birthday=Birthday(id,name,by,mo,da,hh,mm,birthdaySoundUri);all.add(birthday);ExtraFeatureStore.saveBirthdays(this@MainActivity,all)
             val alarmId=500000+id;val alarms=AlarmStore.load(this@MainActivity);alarms.removeAll{it.id==alarmId};alarms.add(AlarmItem(alarmId,hh,mm,"annual","BIRTHDAY#"+(targetYear-by+1)+"#"+name,target.timeInMillis, emptyList(),birthdaySoundUri));AlarmStore.save(this@MainActivity,alarms);AlarmStore.schedule(this@MainActivity,alarms.last())
-            n.setText("");y.setText("");m.setText("");d.setText("");birthdaySoundUri="";soundText.text="آهنگ مخصوص: صدای پیش‌فرض";drawBirthdays(list)
+            n.setText("");y.setText("");m.setText("");d.setText("");birthdaySoundUri="";soundText.text="آهنگ مخصوص: صدای پیش‌فرض";updateAge();drawBirthdays(list)
             Toast.makeText(this@MainActivity,"تولد ثبت شد و یادآوری سالانه تنظیم شد.",Toast.LENGTH_LONG).show()
         }},matchWidth())
         drawBirthdays(list);p.addView(list,matchWidth());return p
@@ -497,7 +498,7 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
         if ((requestCode == 731 || requestCode == 732) && resultCode == Activity.RESULT_OK) {
             val uri = data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             if (requestCode == 731) { selectedSoundUri = uri?.toString().orEmpty(); soundLabel.text = if (selectedSoundUri.isBlank()) "آهنگ: صدای پیش‌فرض گوشی" else "آهنگ اختصاصی انتخاب شد" }
-            else { birthdaySoundUri = uri?.toString().orEmpty(); Toast.makeText(this, "آهنگ تولد انتخاب شد", Toast.LENGTH_SHORT).show() }
+            else { birthdaySoundUri = uri?.toString().orEmpty(); if (::birthdaySoundLabel.isInitialized) birthdaySoundLabel.text = if (birthdaySoundUri.isBlank()) "آهنگ مخصوص: صدای پیش‌فرض" else "آهنگ مخصوص انتخاب شد"; Toast.makeText(this, "آهنگ تولد انتخاب شد", Toast.LENGTH_SHORT).show() }
         }
     }
 
