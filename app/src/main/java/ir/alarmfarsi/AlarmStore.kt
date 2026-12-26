@@ -14,7 +14,7 @@ data class AlarmItem(
     val hour: Int,
     val minute: Int,
     val repeat: String,
-    val note: String,
+    var note: String,
     var at: Long,
     val days: List<Int> = emptyList(),
     val soundUri: String = ""
