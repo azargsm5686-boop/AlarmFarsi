@@ -62,6 +62,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(22, 24, 22, 28)
         }
+        content.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(78, 78).apply { gravity = Gravity.CENTER })
         content.addView(TextView(this).apply {
             text = "یادآور فارسی"
             textSize = 25f
