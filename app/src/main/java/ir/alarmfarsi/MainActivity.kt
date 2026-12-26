@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private lateinit var birthdayPanel: LinearLayout
     private lateinit var sportPanel: LinearLayout
     private var sportDay = 1
+    private var birthdaySoundUri = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
