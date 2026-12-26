@@ -275,7 +275,7 @@ aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
         
 val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
-        dashboard.addView(TextView(this).apply { text = "یادآور رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 25f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 17f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
@@ -833,7 +833,7 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
     private fun shareLapReport() {
         if (lapTimes.isEmpty()) { Toast.makeText(this, "هنوز زمان مقطعی ثبت نشده است.", Toast.LENGTH_SHORT).show(); return }
         val lines = (0 until lapList.childCount).map { i -> ((lapList.getChildAt(i) as? LinearLayout)?.getChildAt(0) as? TextView)?.text?.toString().orEmpty() }
-        val report = "نتیجه کرنومتر - یادآور رحیمی\n" + lines.joinToString("\n") + "\nزمان کل: " + formatWatch(currentWatchMs())
+        val report = "نتیجه کرنومتر - آلارم رحیمی\n" + lines.joinToString("\n") + "\nزمان کل: " + formatWatch(currentWatchMs())
         val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "نتیجه کرنومتر"); putExtra(Intent.EXTRA_TEXT, report) }
         startActivity(Intent.createChooser(send, "ارسال یا ذخیره نتیجه"))
     }
