@@ -334,7 +334,7 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
             if(!gregorianToJalali(g[0],g[1],g[2]).contentEquals(intArrayOf(targetYear,mo,da))){Toast.makeText(this@MainActivity,"تاریخ شمسی معتبر نیست.",Toast.LENGTH_LONG).show();return@setOnClickListener}
             val all=ExtraFeatureStore.birthdays(this@MainActivity);val id=(all.maxOfOrNull{it.id}?:0)+1
             val birthday=Birthday(id,name,by,mo,da,hh,mm,birthdaySoundUri);all.add(birthday);ExtraFeatureStore.saveBirthdays(this@MainActivity,all)
-            val alarmId=500000+id;val alarms=AlarmStore.load(this@MainActivity);alarms.removeAll{it.id==alarmId};alarms.add(AlarmItem(alarmId,hh,mm,"annual","",target.timeInMillis, emptyList(),birthdaySoundUri));AlarmStore.save(this@MainActivity,alarms);AlarmStore.schedule(this@MainActivity,alarms.last())
+            val alarmId=500000+id;val alarms=AlarmStore.load(this@MainActivity);alarms.removeAll{it.id==alarmId};alarms.add(AlarmItem(alarmId,hh,mm,"annual","BIRTHDAY#"+(targetYear-by+1)+"#"+name,target.timeInMillis, emptyList(),birthdaySoundUri));AlarmStore.save(this@MainActivity,alarms);AlarmStore.schedule(this@MainActivity,alarms.last())
             n.setText("");y.setText("");m.setText("");d.setText("");birthdaySoundUri="";soundText.text="آهنگ مخصوص: صدای پیش‌فرض";drawBirthdays(list)
             Toast.makeText(this@MainActivity,"تولد ثبت شد و یادآوری سالانه تنظیم شد.",Toast.LENGTH_LONG).show()
         }},matchWidth())
@@ -679,11 +679,9 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
     }
 
     private fun decorateSection(panel: LinearLayout, title: String, kind: String) {
-        if (panel === alarmPanel && panel.childCount > 0) panel.getChildAt(0).visibility = View.GONE
-        if (panel === chequePanel) chequeSection.visibility = View.GONE
-        if (panel === watchPanel) watchSection.visibility = View.GONE
-        if (panel === timerPanel) timerSection.visibility = View.GONE
-        if (panel === aboutPanel && panel.childCount > 0) panel.getChildAt(0).visibility = View.GONE
+        if (panel.childCount > 0 && panel.getChildAt(0) is TextView) panel.getChildAt(0).visibility = View.GONE
+        if (panel.childCount > 1 && title == "درباره برنامه") panel.getChildAt(1).visibility = View.GONE
+        if (panel.childCount > 2 && title == "درباره برنامه") panel.getChildAt(2).visibility = View.GONE
         panel.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 10, 0, 14)
             addView(ArtworkView(this@MainActivity, kind), LinearLayout.LayoutParams(64, 64).apply { gravity = Gravity.CENTER })
