@@ -525,21 +525,40 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    private fun homeCard(label: String, icon: String, action: () -> Unit): View {
-        return TextView(this).apply {
-            text = icon + "\\n" + label
-            textSize = 20f
+    private fun homeCard(label: String, kind: String, action: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setTextColor(0xFF17324D.toInt())
-            setPadding(8, 16, 8, 16)
+            setPadding(8, 12, 8, 12)
             background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = 22f
-                setColor(0xFFE6F3F7.toInt())
-                setStroke(2, 0xFF83B7C7.toInt())
+                cornerRadius = 24f
+                setColor(0xFFE5F2F7.toInt())
+                setStroke(2, 0xFF91BDCC.toInt())
             }
+            elevation = 4f
             setOnClickListener { action() }
-        }.also { it.layoutParams = LinearLayout.LayoutParams(0, 112, 1f).apply { setMargins(6, 6, 6, 6) } }
+        }
+        card.addView(ArtworkView(this, kind), LinearLayout.LayoutParams(72, 72))
+        card.addView(TextView(this).apply { text = label; textSize = 17f; gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()); setPadding(0, 8, 0, 0) }, matchWidth())
+        return card.also { it.layoutParams = LinearLayout.LayoutParams(0, 140, 1f).apply { setMargins(6, 6, 6, 6) } }
+    }
+
+    private class ArtworkView(context: Context, private val kind: String) : View(context) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: android.graphics.Canvas) {
+            super.onDraw(c)
+            val sc = minOf(width, height) / 100f
+            c.save(); c.translate(width / 2f, height / 2f); c.scale(sc, sc)
+            p.style = android.graphics.Paint.Style.FILL; p.color = 0xFFEAF6F8.toInt(); c.drawCircle(0f, 0f, 45f, p)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 5f; p.strokeCap = android.graphics.Paint.Cap.ROUND; p.color = 0xFF244B63.toInt()
+            when (kind) {
+                "alarm" -> { c.drawCircle(0f, 0f, 29f, p); c.drawLine(0f, 0f, 0f, -18f, p); c.drawLine(0f, 0f, 17f, 8f, p); c.drawLine(-20f, -34f, -29f, -41f, p); c.drawLine(20f, -34f, 29f, -41f, p) }
+                "cheque" -> { c.drawRoundRect(-27f, -36f, 27f, 36f, 7f, 7f, p); c.drawLine(-15f, -17f, 15f, -17f, p); c.drawLine(-15f, -3f, 15f, -3f, p); c.drawLine(-15f, 11f, 4f, 11f, p); p.color = 0xFF28A6A1.toInt(); c.drawCircle(17f, 23f, 12f, p) }
+                "stopwatch" -> { c.drawCircle(0f, 5f, 33f, p); c.drawLine(0f, -28f, 0f, -41f, p); c.drawLine(0f, 5f, 0f, -16f, p); c.drawLine(0f, 5f, 18f, 15f, p) }
+                else -> { c.drawCircle(0f, 3f, 33f, p); c.drawArc(-23f, -20f, 23f, 26f, -90f, 235f, false, p); c.drawLine(0f, -30f, 0f, -40f, p) }
+            }
+            c.restore()
+        }
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
