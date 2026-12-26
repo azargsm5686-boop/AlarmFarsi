@@ -314,12 +314,28 @@ val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; 
         val y=EditText(this).apply{hint="سال تولد شمسی";inputType=2;textSize=17f}
         val m=EditText(this).apply{hint="ماه تولد";inputType=2;textSize=17f}
         val d=EditText(this).apply{hint="روز تولد";inputType=2;textSize=17f}
+        val age=TextView(this).apply{text="سال چندم از عمر: —";gravity=Gravity.CENTER;textSize=16f}
         val h=visibleTimeField("ساعت","09");val min=visibleTimeField("دقیقه","00")
         val time=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;layoutDirection=View.LAYOUT_DIRECTION_LTR}
         time.addView(h,LinearLayout.LayoutParams(82,58));time.addView(TextView(this).apply{text=":";textSize=28f;gravity=Gravity.CENTER;setTextColor(0xFF102A43.toInt())},LinearLayout.LayoutParams(34,58));time.addView(min,LinearLayout.LayoutParams(82,58))
         val soundText=TextView(this).apply{text="آهنگ مخصوص: صدای پیش‌فرض";gravity=Gravity.CENTER}
+        birthdaySoundLabel=soundText
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         listOf(n,y,m,d).forEach{p.addView(it,matchWidth())}
+        p.addView(age,matchWidth())
+        val updateAge: () -> Unit = {
+            val by=y.text.toString().toIntOrNull();val mo=m.text.toString().toIntOrNull();val da=d.text.toString().toIntOrNull()
+            if(by!=null&&mo!=null&&mo in 1..12&&da!=null&&da in 1..31){
+                val now=Calendar.getInstance();val j=gregorianToJalali(now.get(Calendar.YEAR),now.get(Calendar.MONTH)+1,now.get(Calendar.DAY_OF_MONTH))
+                val next=if(mo<j[1]||(mo==j[1]&&da<j[2]))j[0]+1 else j[0]
+                age.text="سال "+(next-by+1)+" از عمر (در تولد پیش‌رو)"
+            } else age.text="سال چندم از عمر: —"
+        }
+        listOf(y,m,d).forEach{it.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){updateAge()}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })}
         p.addView(TextView(this).apply{text="ساعت یادآوری";gravity=Gravity.CENTER},matchWidth());p.addView(time,matchWidth())
         p.addView(soundText,matchWidth())
         p.addView(Button(this).apply{text="انتخاب آهنگ مخصوص";setOnClickListener{
