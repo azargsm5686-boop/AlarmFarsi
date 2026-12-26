@@ -4,7 +4,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="یادآور رحیمی"
+        android:label="آلارم رحیمی"
         android:icon="@drawable/ic_alarm_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
