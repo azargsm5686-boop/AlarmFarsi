@@ -21,10 +21,15 @@ class AlarmReceiver : BroadcastReceiver() {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "alarm_channel_${id}_${item.soundUri.hashCode()}"
 
+        val birthdayParts = item.note.split("#", limit = 3)
+        val isBirthday = birthdayParts.size == 3 && birthdayParts[0] == "BIRTHDAY"
+        val birthdayAge = if (isBirthday) birthdayParts[1].toIntOrNull() ?: 1 else 0
+        val birthdayName = if (isBirthday) birthdayParts[2] else ""
         if (item.repeat == "once") {
             items.removeAll { it.id == id }
             AlarmStore.save(context, items)
         } else {
+            if (isBirthday) item.note = "BIRTHDAY#" + (birthdayAge + 1) + "#" + birthdayName
             item.at = AlarmStore.nextOccurrence(item, System.currentTimeMillis())
             AlarmStore.save(context, items)
             AlarmStore.schedule(context, item)
@@ -46,9 +51,10 @@ class AlarmReceiver : BroadcastReceiver() {
             manager.createNotificationChannel(channel)
         }
 
+        val body = if (isBirthday) "تولدت مبارک " + birthdayName + "! ورود به سال " + birthdayAge + " زندگی." else item.note.ifBlank { "یادآور رحیمی" }
         val openIntent = Intent(context, RingActivity::class.java)
             .putExtra("alarm_id", id)
-            .putExtra("alarm_note", item.note)
+            .putExtra("alarm_note", body)
         val open = PendingIntent.getActivity(
             context, 1000 + id, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -59,10 +65,9 @@ class AlarmReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
-        val body = item.note.ifBlank { "یادآور فارسی" }
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("زمان آلارم است")
+            .setContentTitle(if (isBirthday) "تولد مبارک" else "زمان آلارم است")
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open)
