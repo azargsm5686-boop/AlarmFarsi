@@ -1127,9 +1127,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         if(settingsPrefs().getString("passwordHash",null)!=null) {
             val timeout=settingsPrefs().getInt("lockTimeout",0)*60000L
             val last=settingsPrefs().getLong("lastBackgroundAt",0L)
-            if(timeout==0L || (last>0L && System.currentTimeMillis()-last>=timeout)) showUnlockDialog()
+            if(pendingLockoutActive() || timeout==0L || (last>0L && System.currentTimeMillis()-last>=timeout)) showUnlockDialog()
         }
     }
+    private fun pendingLockoutActive() = settingsPrefs().getLong("lockoutUntil",0L)>System.currentTimeMillis()
     private fun deriveSecret(value:String,salt:ByteArray):ByteArray {
         val spec=javax.crypto.spec.PBEKeySpec(value.toCharArray(),salt,120000,256)
         return javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
@@ -1179,6 +1180,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                             val durations=longArrayOf(1L,7L,30L,60L)
                             val untilNow=System.currentTimeMillis()+durations[stage]*86400000L
                             edit.putInt("failedAttempts",0).putLong("lockoutUntil",untilNow).putInt("lockStage",(stage+1).coerceAtMost(3))
+                            edit.apply()
                             Toast.makeText(this,"پس از پنج تلاش ناموفق، ورود موقتاً محدود شد. بازیابی امن در دسترس است.",Toast.LENGTH_LONG).show()
                             dialog.dismiss();lockDialogShowing=false;showUnlockDialog()
                         }else edit.apply()
