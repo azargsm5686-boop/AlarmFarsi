@@ -137,7 +137,16 @@ alarmPanel.addView(TextView(this).apply {
             gravity = Gravity.TOP or Gravity.RIGHT
             textSize = 17f
         }
-        alarmPanel.addView(note, matchWidth())
+        val noteBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        noteBox.addView(note, matchWidth())
+        val alarmVoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        alarmVoiceRow.addView(recordButton("آلارم").apply { textSize = 11f; minHeight = 38; minimumHeight = 38 }, LinearLayout.LayoutParams(112, 42))
+        val alarmVoicePlay = Button(this).apply { text = "▶ پخش صدای ضبط‌شده"; textSize = 11f; visibility = View.GONE
+            setOnClickListener { val p=settingsPrefs().getString("recorded_آلارم","") ?: ""; if(File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
+        }
+        alarmVoiceRow.addView(alarmVoicePlay, LinearLayout.LayoutParams(0, 42, 1f))
+        noteBox.addView(alarmVoiceRow, matchWidth())
+        alarmPanel.addView(noteBox, matchWidth())
 
         repeat = Spinner(this).apply {
             adapter = ArrayAdapter(
@@ -183,14 +192,17 @@ alarmPanel.addView(TextView(this).apply {
             }
         }, matchWidth())
 
-        alarmPanel.addView(recordButton("آلارم"), matchWidth())
         alarmPanel.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
         
         val chequePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 chequeSection = sectionTitle("یادآوری چک‌ها")
         chequePanel.addView(chequeSection)
         val chequeTitle = EditText(this).apply { hint = "عنوان چک یا توضیح"; textSize = 16f }
+        val chequeBank = EditText(this).apply { hint = "نام بانک"; textSize = 16f }
+        val chequeAmount = EditText(this).apply { hint = "مبلغ چک"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 16f }
         chequePanel.addView(chequeTitle, matchWidth())
+        chequePanel.addView(chequeBank, matchWidth())
+        chequePanel.addView(chequeAmount, matchWidth())
         val chequeDateLabel = TextView(this).apply { text = "تاریخ سررسید انتخاب نشده"; textSize = 15f; gravity = Gravity.CENTER }
         chequePanel.addView(chequeDateLabel, matchWidth())
         val chequeTimeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
@@ -206,7 +218,8 @@ chequeSection = sectionTitle("یادآوری چک‌ها")
             text = "انتخاب تاریخ شمسی چک"
             setOnClickListener { chooseChequeDate { chosen, jalali -> chequeDate = chosen; chequeDateLabel.text = "سررسید: " + jalali + " شمسی" } }
         }, matchWidth())
-        chequePanel.addView(Button(this).apply {
+        val chequeActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; weightSum = 2f }
+        val chequeSaveButton = Button(this).apply {
             text = "ثبت یادآوری چک"
             setOnClickListener {
                 val title = chequeTitle.text.toString().trim()
@@ -220,12 +233,17 @@ chequeSection = sectionTitle("یادآوری چک‌ها")
                     if (due.timeInMillis <= System.currentTimeMillis()) { Toast.makeText(this@MainActivity, "زمان یادآوری باید در آینده باشد.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
                     val entries = ChequeReminderStore.load(this@MainActivity)
                     val id = (entries.maxOfOrNull { it.id } ?: 0) + 1
-                    val reminder = ChequeReminder(id, title, due.timeInMillis)
+                    val extra = " · بانک: " + chequeBank.text.toString().trim() + " · مبلغ: " + chequeAmount.text.toString().trim()
+                    val reminder = ChequeReminder(id, title + extra, due.timeInMillis)
                     entries.add(reminder); ChequeReminderStore.save(this@MainActivity, entries); ChequeReminderStore.schedule(this@MainActivity, reminder)
-                    chequeTitle.setText(""); chequeDate = null; chequeDateLabel.text = "تاریخ سررسید انتخاب نشده"; renderChequeReminders()
+                    chequeTitle.setText(""); chequeBank.setText(""); chequeAmount.setText(""); chequeDate = null; chequeDateLabel.text = "تاریخ سررسید انتخاب نشده"; renderChequeReminders()
                 }
             }
-        }, matchWidth())
+        }
+        val chequeRecordButton = recordButton("یادآوری چک").apply { textSize = 11f }
+        chequeActionRow.addView(chequeSaveButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        chequeActionRow.addView(chequeRecordButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        chequePanel.addView(chequeActionRow, matchWidth())
         chequeRemindersList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         chequePanel.addView(chequeRemindersList, matchWidth())
 
@@ -289,9 +307,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         content.addView(settingsBar, matchWidth())
         val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
-        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 35.1f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 32.5f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 22.1f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 45.6f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 42.25f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 28.7f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         firstRow.addView(homeCard("آلارم", "alarm") { showSection(alarmPanel) }, LinearWeight())
@@ -373,7 +391,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val pick=Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply{putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM);putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,"آهنگ تولد");putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)}
             startActivityForResult(pick,732)
         }},matchWidth())
-        p.addView(recordButton("تولد عزیزان"),matchWidth())
+        val birthdayRecord = recordButton("تولد عزیزان").apply { textSize = 11f }
+        p.addView(birthdayRecord,matchWidth())
+        val birthdayPlayback = Button(this).apply { text = "▶ پخش صدای ضبط‌شده"; visibility = if (birthdaySoundUri.isBlank()) View.GONE else View.VISIBLE
+            setOnClickListener { try { android.media.MediaPlayer().apply { setDataSource(this@MainActivity, Uri.parse(birthdaySoundUri)); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
+        }
+        p.addView(birthdayPlayback,matchWidth())
         p.addView(Button(this).apply{text="ثبت تولد";setOnClickListener{
             val name=n.text.toString().trim();val by=y.text.toString().toIntOrNull();val mo=m.text.toString().toIntOrNull();val da=d.text.toString().toIntOrNull();val hh=h.text.toString().toIntOrNull();val mm=min.text.toString().toIntOrNull()
             if(name.isBlank()||by==null||by !in 1200..1600||mo==null||mo !in 1..12||da==null||da !in 1..31||hh==null||hh !in 0..23||mm==null||mm !in 0..59){Toast.makeText(this@MainActivity,"اطلاعات تولد یا ساعت معتبر نیست.",Toast.LENGTH_LONG).show();return@setOnClickListener}
@@ -410,10 +433,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         val name=EditText(this).apply{hint="نام دوست"}
         val phone=EditText(this).apply{hint="شماره موبایل (اختیاری)";inputType=3}
+        val callButton=Button(this).apply{text="تماس";setOnClickListener{val number=phone.text.toString().trim();if(number.isNotBlank())startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(number)))) else Toast.makeText(this@MainActivity,"شماره موبایل وارد نشده است.",Toast.LENGTH_SHORT).show()}}
+        val phoneRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;addView(phone,LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));addView(callButton)}
         val last=EditText(this).apply{hint="آخرین دیدار · YYYY-MM-DD"}
         val next=EditText(this).apply{hint="دیدار بعدی · YYYY-MM-DD"}
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        p.addView(name,matchWidth());p.addView(phone,matchWidth());p.addView(last,matchWidth());p.addView(next,matchWidth())
+        p.addView(name,matchWidth());p.addView(phoneRow,matchWidth());p.addView(last,matchWidth());p.addView(next,matchWidth())
         p.addView(Button(this).apply{text="ثبت دوست و هشدار یک روز قبل";setOnClickListener{
             val nm=name.text.toString().trim();val dt=next.text.toString().trim();val at=CompanionTripStore.reminderTime(dt,1)
             if(nm.isBlank()||!validIsoDate(dt)||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"نام و تاریخ آینده را به‌شکل YYYY-MM-DD وارد کن.",Toast.LENGTH_LONG).show();return@setOnClickListener}
@@ -425,7 +450,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     }
     private fun validIsoDate(v:String)=try{val a=v.split("-").map{it.toInt()};if(a.size!=3)false else Calendar.getInstance().run{clear();set(a[0],a[1]-1,a[2]);get(Calendar.YEAR)==a[0]&&get(Calendar.MONTH)==a[1]-1&&get(Calendar.DAY_OF_MONTH)==a[2]}}catch(_:Exception){false}
     private fun drawFriends(list:LinearLayout){list.removeAllViews();CompanionTripStore.friends(this).sortedBy{it.nextMeeting}.forEach{e->
-        list.addView(TextView(this).apply{text="${e.name} · دیدار بعدی: ${e.nextMeeting} · آخرین دیدار: ${e.lastMeeting} · ${e.phone}";textSize=16f},matchWidth())
+        val friendRow=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        friendRow.addView(TextView(this@MainActivity).apply{text="نام دوست: ${e.name}";textSize=16f},matchWidth())
+        friendRow.addView(TextView(this@MainActivity).apply{text="شماره موبایل: ${e.phone}";textSize=16f},matchWidth())
+        if(e.phone.isNotBlank()) friendRow.addView(Button(this@MainActivity).apply{text="تماس";setOnClickListener{startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(e.phone))))}})
+        friendRow.addView(TextView(this@MainActivity).apply{text="آخرین دیدار: ${e.lastMeeting} · دیدار بعدی: ${e.nextMeeting}";textSize=16f},matchWidth())
+        list.addView(friendRow,matchWidth())
         list.addView(Button(this).apply{text="حذف";setOnClickListener{CompanionTripStore.cancel(this@MainActivity,"friend",e.id);val a=CompanionTripStore.friends(this@MainActivity);a.removeAll{it.id==e.id};CompanionTripStore.saveFriends(this@MainActivity,a);drawFriends(list)}})
     };if(list.childCount==0)list.addView(TextView(this).apply{text="دوستی ثبت نشده است"})}
     private fun buildTripsPanel():LinearLayout{
@@ -923,11 +953,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         panel.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 10, 0, 14)
             addView(ArtworkView(this@MainActivity, kind), LinearLayout.LayoutParams(64, 64).apply { gravity = Gravity.CENTER })
-            addView(TextView(this@MainActivity).apply { text = title; textSize = 22f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+            addView(TextView(this@MainActivity).apply { text = title; textSize = 28.6f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         }, 0)
-        if(title in listOf("یادآوری چک","کرنومتر","تایمر","برنامه ورزشی","دوستان","سفر")) panel.addView(recordButton(title),1,matchWidth())
-        panel.addView(TextView(this).apply { text = "سازنده: فروشگاه رحیمی تبریز"; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 2) }, matchWidth())
-        panel.addView(Button(this).apply { text = "www.tabvar.blogfa.com"; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF087E8B.toInt())); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) } }, matchWidth())
+        // Voice recording is only offered in alarm, cheque and birthday workflows.
         if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی")) {
             val footer=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;weightSum=2f}
             fun footerButton(label:String, action:()->Unit)=Button(this).apply{
@@ -939,6 +967,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             footer.addView(footerButton("اشتراک‌گذاری"){exportSection(panel,title,true)},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f).apply{setMargins(4,12,4,8)})
             panel.addView(footer,matchWidth())
         }
+        panel.addView(TextView(this).apply { text = "سازنده: فروشگاه رحیمی تبریز"; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 2) }, matchWidth())
+        panel.addView(Button(this).apply { text = "www.tabvar.blogfa.com"; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF087E8B.toInt())); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) } }, matchWidth())
     }
 
     private fun visibleTimeField(hintText: String, initial: String) = EditText(this).apply {
@@ -1165,7 +1195,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         fun verifyPassword(){
             val value=input.text.toString()
             if(checking || value.isEmpty() || (requiredLength>0 && value.length!=requiredLength)) return
-            checking=true;input.isEnabled=false;denied.text="در حال بررسی..."
+            checking=true
+            denied.text=""
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
             Thread {
                 val valid=try{
@@ -1183,7 +1214,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                         val edit=p.edit().putInt("failedAttempts",count)
                         try{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))?.play()}catch(_:Exception){}
                         denied.text="ACCESS DENIED · رمز نادرست است"
-                        input.setText("");input.isEnabled=true;dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
+                        input.setText("");dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
                         checking=false
                         if(count>=5){
                             val stage=p.getInt("lockStage",0).coerceIn(0,3)
