@@ -1324,8 +1324,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     }
     private fun applyTextSize(v:View,size:Float) {
         if(v is TextView && v !is EditText) {
+            val baseSize=(v.tag as? Float) ?: v.textSize.also { v.tag=it }
             val scale=(size/17f)*1.3f
-            v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.textSize*scale)
+            v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseSize*scale)
         }
         if(v is ViewGroup) for(i in 0 until v.childCount) applyTextSize(v.getChildAt(i),size)
     }
