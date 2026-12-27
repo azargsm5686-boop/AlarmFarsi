@@ -1135,21 +1135,56 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun showUnlockDialog() {
         if(lockDialogShowing || isFinishing) return
         lockDialogShowing=true
-        val input=EditText(this).apply { hint="رمز ورود"; inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD }
-        val dialog=AlertDialog.Builder(this).setTitle("قفل آلارم رحیمی").setMessage("برای ورود رمز را وارد کن.").setView(input).setCancelable(false).setPositiveButton("ورود",null).setNeutralButton("بازیابی رمز"){_,_->showRecoveryDialog()}.create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                try {
-                    val p=settingsPrefs()
+        val p=settingsPrefs()
+        val until=p.getLong("lockoutUntil",0L)
+        if(until>System.currentTimeMillis()){
+            val remain=until-System.currentTimeMillis()
+            val msg="برای امنیت، ورود موقتاً محدود شده است.\nزمان باقی‌مانده: "+android.text.format.DateUtils.formatElapsedTime(remain/1000)
+            AlertDialog.Builder(this).setTitle("ACCESS DENIED").setMessage(msg).setPositiveButton("بازیابی با سؤال امنیتی"){_,_->lockDialogShowing=false;showRecoveryDialog()}.setCancelable(false).show()
+            return
+        }
+        val pin=p.getString("passwordMode","pin")=="pin"
+        val input=EditText(this).apply{
+            hint=if(pin)"پین چهاررقمی" else "رمز عبور"
+            inputType=if(pin) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            textSize=24f;gravity=Gravity.CENTER;setSingleLine(true)
+        }
+        val art=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(12,10,12,8)
+            addView(ArtworkView(this@MainActivity,"alarm"),LinearLayout.LayoutParams(96,96))
+            addView(TextView(this@MainActivity).apply{text="🔒";textSize=30f;gravity=Gravity.CENTER},matchWidth())
+        }
+        val denied=TextView(this).apply{text="";textSize=16f;gravity=Gravity.CENTER;setTextColor(0xFFD32F2F.toInt())}
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(art,matchWidth());addView(input,matchWidth());addView(denied,matchWidth())}
+        val dialog=AlertDialog.Builder(this).setTitle("آلارم رحیمی").setView(box).setCancelable(false).setPositiveButton("باز کردن",null).setNeutralButton("بازیابی رمز",null).create()
+        dialog.setOnShowListener{
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            input.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+                try{
                     val salt=android.util.Base64.decode(p.getString("passwordSalt",""),android.util.Base64.DEFAULT)
                     val expected=android.util.Base64.decode(p.getString("passwordHash",""),android.util.Base64.DEFAULT)
-                    if(java.security.MessageDigest.isEqual(expected,deriveSecret(input.text.toString(),salt))) {
-                        p.edit().putLong("lastBackgroundAt",0L).apply(); lockDialogShowing=false; dialog.dismiss()
-                    } else input.error="رمز نادرست است"
-                } catch(_:Exception) { input.error="اطلاعات رمز معتبر نیست" }
+                    if(java.security.MessageDigest.isEqual(expected,deriveSecret(input.text.toString(),salt))){
+                        p.edit().putLong("lastBackgroundAt",0L).putInt("failedAttempts",0).putLong("lockoutUntil",0L).apply()
+                        lockDialogShowing=false;dialog.dismiss();Toast.makeText(this,"OK",Toast.LENGTH_SHORT).show()
+                    }else{
+                        val count=p.getInt("failedAttempts",0)+1
+                        val edit=p.edit().putInt("failedAttempts",count)
+                        try{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))?.play()}catch(_:Exception){}
+                        denied.text="ACCESS DENIED · رمز نادرست است"
+                        input.setText("")
+                        if(count>=5){
+                            val stage=p.getInt("lockStage",0).coerceIn(0,3)
+                            val durations=longArrayOf(1L,7L,30L,60L)
+                            val untilNow=System.currentTimeMillis()+durations[stage]*86400000L
+                            edit.putInt("failedAttempts",0).putLong("lockoutUntil",untilNow).putInt("lockStage",(stage+1).coerceAtMost(3))
+                            Toast.makeText(this,"پس از پنج تلاش ناموفق، ورود موقتاً محدود شد. بازیابی امن در دسترس است.",Toast.LENGTH_LONG).show()
+                            dialog.dismiss();lockDialogShowing=false;showUnlockDialog()
+                        }else edit.apply()
+                    }
+                }catch(_:Exception){denied.text="خطا در بررسی رمز"}
             }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{dialog.dismiss();lockDialogShowing=false;showRecoveryDialog()}
         }
-        dialog.setOnDismissListener { if(lockDialogShowing) { lockDialogShowing=false; if(!isFinishing) showUnlockDialog() } }
         dialog.show()
     }
     private fun showRecoveryDialog() {
@@ -1238,24 +1273,46 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }.show()
     }
     private fun configureSecurity() {
-        val items=arrayOf("تنظیم یا تغییر رمز ورودی","زمان قفل کردن","سؤال و پاسخ بازیابی")
-        AlertDialog.Builder(this).setTitle("امنیت").setItems(items) { _,i ->
-            when(i) {
-                0 -> {
-                    val e=EditText(this).apply { hint="رمز عددی حداقل ۴ رقم"; inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD }
-                    AlertDialog.Builder(this).setTitle("رمز ورودی").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره") { _,_ ->
-                        val p=e.text.toString(); if(p.length<4) Toast.makeText(this,"رمز باید حداقل ۴ رقم باشد.",Toast.LENGTH_LONG).show()
-                        else { val salt=ByteArray(16).also{java.security.SecureRandom().nextBytes(it)}; val hash=deriveSecret(p,salt); settingsPrefs().edit().putString("passwordSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).putString("passwordHash",android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP)).apply(); Toast.makeText(this,"رمز ورودی فعال شد.",Toast.LENGTH_LONG).show() }
+        val items=arrayOf("تنظیم PIN چهاررقمی یا رمز مختلط","زمان قفل خودکار","سؤال و پاسخ بازیابی رمز","غیرفعال‌کردن قفل ورودی")
+        AlertDialog.Builder(this).setTitle("امنیت بیشتر").setItems(items){_,i->
+            when(i){
+                0->{
+                    val modes=arrayOf("PIN عددی چهاررقمی","رمز مختلط با حروف و نشانه‌ها")
+                    AlertDialog.Builder(this).setTitle("نوع رمز").setItems(modes){_,mode->
+                        val e=EditText(this).apply{
+                            hint=if(mode==0)"دقیقاً ۴ رقم" else "حداقل ۶ نویسه"
+                            inputType=if(mode==0)android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        }
+                        AlertDialog.Builder(this).setTitle("تعیین رمز ورود").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
+                            val value=e.text.toString()
+                            val valid=if(mode==0)value.matches(Regex("[0-9]{4}")) else value.length>=6&&value.any{it.isLetter()}&&value.any{!it.isLetterOrDigit()}
+                            if(!valid)Toast.makeText(this,if(mode==0)"PIN باید دقیقاً چهار رقم باشد." else "رمز باید حداقل ۶ نویسه و شامل حرف و نشانه باشد.",Toast.LENGTH_LONG).show()
+                            else{
+                                val salt=ByteArray(16).also{java.security.SecureRandom().nextBytes(it)}
+                                val hash=deriveSecret(value,salt)
+                                settingsPrefs().edit().putString("passwordMode",if(mode==0)"pin" else "mixed").putString("passwordSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).putString("passwordHash",android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP)).putInt("failedAttempts",0).putLong("lockoutUntil",0L).apply()
+                                Toast.makeText(this,"رمز ورودی ذخیره شد.",Toast.LENGTH_SHORT).show()
+                            }
+                        }.show()
                     }.show()
                 }
-                1 -> { val times=arrayOf("هر بار خروج از برنامه","۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه"); AlertDialog.Builder(this).setTitle("زمان قفل کردن").setItems(times) { _,n -> settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15,30)[n]).apply(); Toast.makeText(this,"زمان قفل خودکار ذخیره شد.",Toast.LENGTH_LONG).show() }.show() }
-                2 -> {
-                    val q=EditText(this).apply{hint="سؤال امنیتی"}; val a=EditText(this).apply{hint="پاسخ بازیابی"}
+                1->{val times=arrayOf("هر بار خروج از برنامه","۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه");AlertDialog.Builder(this).setTitle("زمان قفل خودکار").setItems(times){_,n->settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15,30)[n]).apply();Toast.makeText(this,"زمان قفل ذخیره شد.",Toast.LENGTH_SHORT).show()}.show()}
+                2->{
+                    val q=EditText(this).apply{hint="سؤال امنیتی"}
+                    val a=EditText(this).apply{hint="پاسخ بازیابی"}
                     val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(q,matchWidth());addView(a,matchWidth())}
-                    AlertDialog.Builder(this).setTitle("بازیابی رمز").setView(box).setNegativeButton("لغو",null).setPositiveButton("ذخیره") { _,_ ->
-                        if(q.text.isNotBlank()&&a.text.isNotBlank()) { val h=java.security.MessageDigest.getInstance("SHA-256").digest(a.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}; settingsPrefs().edit().putString("recoveryQuestion",q.text.toString()).putString("recoveryHash",h).apply(); Toast.makeText(this,"اطلاعات بازیابی ذخیره شد.",Toast.LENGTH_SHORT).show() }
+                    AlertDialog.Builder(this).setTitle("امنیت بیشتر · بازیابی رمز").setView(box).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
+                        if(q.text.isNotBlank()&&a.text.isNotBlank()){
+                            val h=java.security.MessageDigest.getInstance("SHA-256").digest(a.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
+                            settingsPrefs().edit().putString("recoveryQuestion",q.text.toString()).putString("recoveryHash",h).apply()
+                            Toast.makeText(this,"سؤال بازیابی ذخیره شد.",Toast.LENGTH_SHORT).show()
+                        }
                     }.show()
                 }
+                3->AlertDialog.Builder(this).setTitle("غیرفعال‌کردن قفل").setMessage("قفل ورود غیرفعال شود؟").setNegativeButton("انصراف",null).setPositiveButton("غیرفعال‌کردن"){_,_->
+                    settingsPrefs().edit().remove("passwordHash").remove("passwordSalt").remove("passwordMode").putInt("failedAttempts",0).putInt("lockStage",0).putLong("lockoutUntil",0L).putLong("lastBackgroundAt",0L).apply()
+                    Toast.makeText(this,"قفل ورود غیرفعال شد.",Toast.LENGTH_SHORT).show()
+                }.show()
             }
         }.show()
     }
