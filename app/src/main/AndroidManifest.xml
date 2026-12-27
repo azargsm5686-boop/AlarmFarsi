@@ -30,6 +30,7 @@
         <receiver
             android:name=".ChequeReminderReceiver"
             android:exported="false" />
+        <receiver android:name=".FriendTripReceiver" android:exported="false" />
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
