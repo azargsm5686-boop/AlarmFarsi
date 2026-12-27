@@ -460,19 +460,30 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     };if(list.childCount==0)list.addView(TextView(this).apply{text="دوستی ثبت نشده است"})}
     private fun buildTripsPanel():LinearLayout{
         val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        val date=EditText(this).apply{hint="تاریخ سفر · YYYY-MM-DD"};val dest=EditText(this).apply{hint="مقصد"};val days=EditText(this).apply{hint="مدت سفر به روز";inputType=2};val people=EditText(this).apply{hint="همراهان (اختیاری)"}
+        val date=EditText(this).apply{hint="تاریخ سفر · YYYY-MM-DD"}
+        val dest=EditText(this).apply{hint="مقصد"}
+        val days=EditText(this).apply{hint="مدت سفر به روز";inputType=2}
+        val hour=visibleTimeField("ساعت","09")
+        val minute=visibleTimeField("دقیقه","00")
+        val timeRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;layoutDirection=View.LAYOUT_DIRECTION_LTR
+            addView(hour,LinearLayout.LayoutParams(82,58));addView(TextView(this@MainActivity).apply{text=":";textSize=26f;gravity=Gravity.CENTER},LinearLayout.LayoutParams(32,58));addView(minute,LinearLayout.LayoutParams(82,58))}
         val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        listOf(date,dest,days,people).forEach{p.addView(it,matchWidth())}
-        p.addView(Button(this).apply{text="ثبت سفر و هشدار یک هفته قبل";setOnClickListener{
-            val dt=date.text.toString().trim();val d=dest.text.toString().trim();val n=days.text.toString().toIntOrNull();val at=CompanionTripStore.reminderTime(dt,7)
-            if(!validIsoDate(dt)||d.isBlank()||n==null||n !in 1..365||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"تاریخ باید بیش از یک هفته آینده باشد؛ مقصد و مدت را هم وارد کن.",Toast.LENGTH_LONG).show();return@setOnClickListener}
-            val a=CompanionTripStore.trips(this@MainActivity);val id=(a.maxOfOrNull{it.id}?:0)+1;a.add(TripEntry(id,dt,d,n,people.text.toString().trim()));CompanionTripStore.saveTrips(this@MainActivity,a);CompanionTripStore.schedule(this@MainActivity,"trip",id,at)
-            date.setText("");dest.setText("");days.setText("");people.setText("");drawTrips(list)
+        listOf(date,dest,days).forEach{p.addView(it,matchWidth())}
+        p.addView(TextView(this).apply{text="ساعت سفر";gravity=Gravity.CENTER},matchWidth())
+        p.addView(timeRow,matchWidth())
+        p.addView(Button(this).apply{text="ثبت سفر و هشدار روزانه از ۵ روز قبل";setOnClickListener{
+            val dt=date.text.toString().trim();val d=dest.text.toString().trim();val n=days.text.toString().toIntOrNull()
+            val hh=hour.text.toString().toIntOrNull();val mm=minute.text.toString().toIntOrNull()
+            val at=if(hh!=null&&mm!=null&&hh in 0..23&&mm in 0..59) CompanionTripStore.tripReminderTime(dt,hh,mm) else 0L
+            if(!validIsoDate(dt)||d.isBlank()||n==null||n !in 1..365||hh==null||hh !in 0..23||mm==null||mm !in 0..59||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"تاریخ، ساعت، مقصد و مدت سفر را درست وارد کن؛ سفر باید دست‌کم ۵ روز آینده باشد.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            val a=CompanionTripStore.trips(this@MainActivity);val id=(a.maxOfOrNull{it.id}?:0)+1
+            a.add(TripEntry(id,dt,d,n,"",hh,mm));CompanionTripStore.saveTrips(this@MainActivity,a);CompanionTripStore.schedule(this@MainActivity,"trip",id,at)
+            date.setText("");dest.setText("");days.setText("");hour.setText("09");minute.setText("00");drawTrips(list)
         }},matchWidth())
         drawTrips(list);p.addView(list,matchWidth());return p
     }
     private fun drawTrips(list:LinearLayout){list.removeAllViews();CompanionTripStore.trips(this).sortedBy{it.date}.forEach{e->
-        list.addView(TextView(this).apply{text="${e.destination} · ${e.date} · ${e.days} روز · همراهان: ${e.companions}";textSize=16f},matchWidth())
+        list.addView(TextView(this).apply{text="${e.destination} · ${e.date} · ${"%02d:%02d".format(e.hour,e.minute)} · ${e.days} روز";textSize=16f},matchWidth())
         list.addView(Button(this).apply{text="حذف";setOnClickListener{CompanionTripStore.cancel(this@MainActivity,"trip",e.id);val a=CompanionTripStore.trips(this@MainActivity);a.removeAll{it.id==e.id};CompanionTripStore.saveTrips(this@MainActivity,a);drawTrips(list)}})
     };if(list.childCount==0)list.addView(TextView(this).apply{text="سفری ثبت نشده است"})}
     private fun recordButton(section:String)=Button(this).apply{text="● ضبط صدا";setTextColor(0xFFFFFFFF.toInt());setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD32F2F.toInt()));setOnClickListener{toggleVoiceRecording(section,this)}}
