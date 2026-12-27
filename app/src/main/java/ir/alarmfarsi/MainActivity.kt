@@ -979,7 +979,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             addView(TextView(this@MainActivity).apply { text = title; textSize = 28.6f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         }, 0)
         // Voice recording is only offered in alarm, cheque and birthday workflows.
-        if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی")) {
+        if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی","دوستان","سفر","درباره برنامه")) {
             val footer=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;weightSum=2f}
             fun footerButton(label:String, action:()->Unit)=Button(this).apply{
                 text=label; textSize=13f; isAllCaps=false
