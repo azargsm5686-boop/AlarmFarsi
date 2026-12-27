@@ -312,9 +312,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         content.addView(settingsBar, matchWidth())
         val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
-        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 45.6f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 42.25f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 28.7f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 35.1f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 32.5f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 22.1f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         firstRow.addView(homeCard("آلارم", "alarm") { showSection(alarmPanel) }, LinearWeight())
@@ -976,7 +976,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         panel.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 10, 0, 14)
             addView(ArtworkView(this@MainActivity, kind), LinearLayout.LayoutParams(64, 64).apply { gravity = Gravity.CENTER })
-            addView(TextView(this@MainActivity).apply { text = title; textSize = 28.6f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+            addView(TextView(this@MainActivity).apply { text = title; textSize = 22f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         }, 0)
         // Voice recording is only offered in alarm, cheque and birthday workflows.
         if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی","دوستان","سفر","درباره برنامه")) {
@@ -1322,7 +1322,13 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             settingsPrefs().edit().putInt("fontSize",sizes[i]).apply(); if(::mainScroll.isInitialized) applyTextSize(mainScroll,sizes[i].toFloat()); d.dismiss()
         }.show()
     }
-    private fun applyTextSize(v:View,size:Float) { if(v is TextView && v !is EditText) v.textSize=size; if(v is ViewGroup) for(i in 0 until v.childCount) applyTextSize(v.getChildAt(i),size) }
+    private fun applyTextSize(v:View,size:Float) {
+        if(v is TextView && v !is EditText) {
+            val scale=(size/17f)*1.3f
+            v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.textSize*scale)
+        }
+        if(v is ViewGroup) for(i in 0 until v.childCount) applyTextSize(v.getChildAt(i),size)
+    }
     private fun chooseNoteColor() {
         val labels=arrayOf("سفید","کرم","آبی روشن","سبز روشن","صورتی روشن","خاکستری")
         val colors=intArrayOf(0xFFFFFFFF.toInt(),0xFFFFF3D6.toInt(),0xFFE3F2FD.toInt(),0xFFE8F5E9.toInt(),0xFFFCE4EC.toInt(),0xFFECEFF1.toInt())
