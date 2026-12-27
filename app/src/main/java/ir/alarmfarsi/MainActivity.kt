@@ -75,6 +75,11 @@ class MainActivity : Activity() {
     private val timerUiHandler = Handler(Looper.getMainLooper())
     private val timerUiTick = object:Runnable { override fun run(){ refreshMultiTimers(); timerUiHandler.postDelayed(this,500L) } }
     private lateinit var birthdaySoundLabel: TextView
+    private lateinit var friendsPanel: LinearLayout
+    private lateinit var tripsPanel: LinearLayout
+    private var voiceRecorder: android.media.MediaRecorder? = null
+    private var activeRecordButton: Button? = null
+    private var activeRecordSection: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -279,13 +284,13 @@ aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
 
         
 val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL }
-        settingsBar.addView(Button(this).apply { text = "☰"; textSize = 25f; contentDescription = "تنظیمات"; setOnClickListener { showAppSettings() } }, LinearLayout.LayoutParams(58, 52))
+        settingsBar.addView(Button(this).apply { text = "⚙"; textSize = 25f; contentDescription = "تنظیمات"; setOnClickListener { showAppSettings() } }, LinearLayout.LayoutParams(58, 52))
         content.addView(settingsBar, matchWidth())
         val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
-        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 25f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 17f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 35.1f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 32.5f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 22.1f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         firstRow.addView(homeCard("آلارم", "alarm") { showSection(alarmPanel) }, LinearWeight())
@@ -299,6 +304,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         thirdRow.addView(homeCard("تولد عزیزان", "birthday") { showSection(birthdayPanel) }, LinearWeight())
         thirdRow.addView(homeCard("برنامه ورزشی", "sport") { showSection(sportPanel) }, LinearWeight())
         dashboard.addView(thirdRow, matchWidth())
+        val fourthRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fourthRow.addView(homeCard("دوستان", "friends") { showSection(friendsPanel) }, LinearWeight())
+        fourthRow.addView(homeCard("سفر", "travel") { showSection(tripsPanel) }, LinearWeight())
+        dashboard.addView(fourthRow, matchWidth())
         dashboard.addView(TextView(this).apply { text = "سازنده: فروشگاه رحیمی تبریز"; textSize = 14f; gravity = Gravity.CENTER; setPadding(0, 14, 0, 2) }, matchWidth())
         dashboard.addView(Button(this).apply {
             text = "www.tabvar.blogfa.com"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
@@ -310,7 +319,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         alarmPanel.addView(alarmsPanel, matchWidth())
         birthdayPanel = buildBirthdayPanel()
         sportPanel = buildSportPanel()
-        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel, birthdayPanel, sportPanel)
+        friendsPanel = buildFriendsPanel()
+        tripsPanel = buildTripsPanel()
+        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel, birthdayPanel, sportPanel, friendsPanel, tripsPanel)
         decorateSection(alarmPanel, "آلارم", "alarm")
         decorateSection(chequePanel, "یادآوری چک", "cheque")
         decorateSection(watchPanel, "کرنومتر", "stopwatch")
@@ -318,6 +329,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         decorateSection(aboutPanel, "درباره برنامه", "alarm")
         decorateSection(birthdayPanel, "تولد عزیزان", "birthday")
         decorateSection(sportPanel, "برنامه ورزشی", "sport")
+        decorateSection(friendsPanel, "دوستان", "friends")
+        decorateSection(tripsPanel, "سفر", "travel")
         sectionPanels.forEach { content.addView(it, matchWidth()); it.visibility = View.GONE }
         mainScroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
         setContentView(mainScroll)
@@ -858,6 +871,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             addView(ArtworkView(this@MainActivity, kind), LinearLayout.LayoutParams(64, 64).apply { gravity = Gravity.CENTER })
             addView(TextView(this@MainActivity).apply { text = title; textSize = 22f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         }, 0)
+        if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی","دوستان","سفر")) panel.addView(recordButton(title),1,matchWidth())
         panel.addView(TextView(this).apply { text = "سازنده: فروشگاه رحیمی تبریز"; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 2) }, matchWidth())
         panel.addView(Button(this).apply { text = "www.tabvar.blogfa.com"; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF087E8B.toInt())); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) } }, matchWidth())
         if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی")) {
