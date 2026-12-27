@@ -404,6 +404,58 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         if(list.childCount==0)list.addView(TextView(this).apply{text="تولدی ثبت نشده است"})
     }
 
+    private fun buildFriendsPanel():LinearLayout {
+        val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        val name=EditText(this).apply{hint="نام دوست"}
+        val phone=EditText(this).apply{hint="شماره موبایل (اختیاری)";inputType=3}
+        val last=EditText(this).apply{hint="آخرین دیدار · YYYY-MM-DD"}
+        val next=EditText(this).apply{hint="دیدار بعدی · YYYY-MM-DD"}
+        val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        p.addView(name,matchWidth());p.addView(phone,matchWidth());p.addView(last,matchWidth());p.addView(next,matchWidth())
+        p.addView(Button(this).apply{text="ثبت دوست و هشدار یک روز قبل";setOnClickListener{
+            val nm=name.text.toString().trim();val dt=next.text.toString().trim();val at=CompanionTripStore.reminderTime(dt,1)
+            if(nm.isBlank()||!validIsoDate(dt)||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"نام و تاریخ آینده را به‌شکل YYYY-MM-DD وارد کن.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            val a=CompanionTripStore.friends(this@MainActivity);val id=(a.maxOfOrNull{it.id}?:0)+1
+            a.add(FriendEntry(id,nm,phone.text.toString().trim(),last.text.toString().trim(),dt));CompanionTripStore.saveFriends(this@MainActivity,a);CompanionTripStore.schedule(this@MainActivity,"friend",id,at)
+            name.setText("");phone.setText("");last.setText("");next.setText("");drawFriends(list)
+        }},matchWidth())
+        drawFriends(list);p.addView(list,matchWidth());return p
+    }
+    private fun validIsoDate(v:String)=try{val a=v.split("-").map{it.toInt()};if(a.size!=3)false else Calendar.getInstance().run{clear();set(a[0],a[1]-1,a[2]);get(Calendar.YEAR)==a[0]&&get(Calendar.MONTH)==a[1]-1&&get(Calendar.DAY_OF_MONTH)==a[2]}}catch(_:Exception){false}
+    private fun drawFriends(list:LinearLayout){list.removeAllViews();CompanionTripStore.friends(this).sortedBy{it.nextMeeting}.forEach{e->
+        list.addView(TextView(this).apply{text="${e.name} · دیدار بعدی: ${e.nextMeeting} · آخرین دیدار: ${e.lastMeeting} · ${e.phone}";textSize=16f},matchWidth())
+        list.addView(Button(this).apply{text="حذف";setOnClickListener{CompanionTripStore.cancel(this@MainActivity,"friend",e.id);val a=CompanionTripStore.friends(this@MainActivity);a.removeAll{it.id==e.id};CompanionTripStore.saveFriends(this@MainActivity,a);drawFriends(list)}})
+    };if(list.childCount==0)list.addView(TextView(this).apply{text="دوستی ثبت نشده است"})}
+    private fun buildTripsPanel():LinearLayout{
+        val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        val date=EditText(this).apply{hint="تاریخ سفر · YYYY-MM-DD"};val dest=EditText(this).apply{hint="مقصد"};val days=EditText(this).apply{hint="مدت سفر به روز";inputType=2};val people=EditText(this).apply{hint="همراهان (اختیاری)"}
+        val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        listOf(date,dest,days,people).forEach{p.addView(it,matchWidth())}
+        p.addView(Button(this).apply{text="ثبت سفر و هشدار یک هفته قبل";setOnClickListener{
+            val dt=date.text.toString().trim();val d=dest.text.toString().trim();val n=days.text.toString().toIntOrNull();val at=CompanionTripStore.reminderTime(dt,7)
+            if(!validIsoDate(dt)||d.isBlank()||n==null||n !in 1..365||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"تاریخ باید بیش از یک هفته آینده باشد؛ مقصد و مدت را هم وارد کن.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            val a=CompanionTripStore.trips(this@MainActivity);val id=(a.maxOfOrNull{it.id}?:0)+1;a.add(TripEntry(id,dt,d,n,people.text.toString().trim()));CompanionTripStore.saveTrips(this@MainActivity,a);CompanionTripStore.schedule(this@MainActivity,"trip",id,at)
+            date.setText("");dest.setText("");days.setText("");people.setText("");drawTrips(list)
+        }},matchWidth())
+        drawTrips(list);p.addView(list,matchWidth());return p
+    }
+    private fun drawTrips(list:LinearLayout){list.removeAllViews();CompanionTripStore.trips(this).sortedBy{it.date}.forEach{e->
+        list.addView(TextView(this).apply{text="${e.destination} · ${e.date} · ${e.days} روز · همراهان: ${e.companions}";textSize=16f},matchWidth())
+        list.addView(Button(this).apply{text="حذف";setOnClickListener{CompanionTripStore.cancel(this@MainActivity,"trip",e.id);val a=CompanionTripStore.trips(this@MainActivity);a.removeAll{it.id==e.id};CompanionTripStore.saveTrips(this@MainActivity,a);drawTrips(list)}})
+    };if(list.childCount==0)list.addView(TextView(this).apply{text="سفری ثبت نشده است"})}
+    private fun recordButton(section:String)=Button(this).apply{text="● ضبط صدا";setTextColor(0xFFFFFFFF.toInt());setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD32F2F.toInt()));setOnClickListener{toggleVoiceRecording(section,this)}}
+    private fun toggleVoiceRecording(section:String,button:Button){
+        if(voiceRecorder!=null){try{voiceRecorder?.stop()}catch(_:Exception){};voiceRecorder?.release();voiceRecorder=null;activeRecordButton?.text="● ضبط صدا";activeRecordButton=null
+            val path=settingsPrefs().getString("recorded_${activeRecordSection}","")?: ""
+            if(File(path).exists()){if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد"};if(activeRecordSection=="تولد عزیزان"){birthdaySoundUri=Uri.fromFile(File(path)).toString();birthdaySoundLabel.text="صدای ضبط‌شده انتخاب شد"}}
+            Toast.makeText(this,"ضبط در بخش ${activeRecordSection} ذخیره شد.",Toast.LENGTH_SHORT).show();return}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),813);Toast.makeText(this,"اجازه میکروفون را بده و دوباره ضبط را بزن.",Toast.LENGTH_LONG).show();return}
+        try{val dir=File(sharedDataRoot(),section).apply{mkdirs()};val file=File(dir,"ضبط_${System.currentTimeMillis()}.m4a")
+            voiceRecorder=android.media.MediaRecorder().apply{setAudioSource(android.media.MediaRecorder.AudioSource.MIC);setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);setOutputFile(file.absolutePath);prepare();start()}
+            activeRecordSection=section;activeRecordButton=button;button.text="■ توقف و ذخیره";settingsPrefs().edit().putString("recorded_${section}",file.absolutePath).apply()
+        }catch(e:Exception){voiceRecorder?.release();voiceRecorder=null;Toast.makeText(this,"ضبط صدا آغاز نشد.",Toast.LENGTH_LONG).show()}
+    }
+
     private fun buildSportPanel():LinearLayout{
         val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};p.addView(sectionTitle("برنامه ورزشی هفتگی"))
         val days=listOf("شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه")
