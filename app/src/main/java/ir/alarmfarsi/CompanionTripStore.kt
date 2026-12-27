@@ -36,7 +36,7 @@ object CompanionTripStore {
  fun tripReminderTime(date:String,hour:Int,minute:Int):Long = try {
   val p=date.split("-").map{it.toInt()}
   Calendar.getInstance().apply{set(p[0],p[1]-1,p[2],hour,minute,0);set(Calendar.MILLISECOND,0);add(Calendar.DAY_OF_YEAR,-5)}.timeInMillis
- }
+ }catch(_:Exception){0L}
  fun reminderTime(date:String,daysBefore:Int):Long = try {
   val p=date.split("-").map{it.toInt()}
   Calendar.getInstance().apply{set(p[0],p[1]-1,p[2],9,0,0);set(Calendar.MILLISECOND,0);add(Calendar.DAY_OF_YEAR,-daysBefore)}.timeInMillis
