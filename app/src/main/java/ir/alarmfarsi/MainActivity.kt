@@ -1147,10 +1147,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             return
         }
         val pin=p.getString("passwordMode","pin")=="pin"
+        val requiredLength=if(pin) 4 else p.getInt("passwordLength",0)
         val input=EditText(this).apply{
             hint=if(pin)"پین چهاررقمی" else "رمز عبور"
             inputType=if(pin) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             textSize=24f;gravity=Gravity.CENTER;setSingleLine(true)
+            if(requiredLength>0) filters=arrayOf(android.text.InputFilter.LengthFilter(requiredLength))
         }
         val art=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(12,10,12,8)
             addView(ArtworkView(this@MainActivity,"alarm"),LinearLayout.LayoutParams(96,96))
@@ -1159,14 +1161,21 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val denied=TextView(this).apply{text="";textSize=16f;gravity=Gravity.CENTER;setTextColor(0xFFD32F2F.toInt())}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(art,matchWidth());addView(input,matchWidth());addView(denied,matchWidth())}
         val dialog=AlertDialog.Builder(this).setTitle("آلارم رحیمی").setView(box).setCancelable(false).setPositiveButton("باز کردن",null).setNeutralButton("بازیابی رمز",null).create()
-        dialog.setOnShowListener{
-            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-            input.requestFocus()
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
-                try{
+        var checking=false
+        fun verifyPassword(){
+            val value=input.text.toString()
+            if(checking || value.isEmpty() || (requiredLength>0 && value.length!=requiredLength)) return
+            checking=true;input.isEnabled=false;denied.text="در حال بررسی..."
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
+            Thread {
+                val valid=try{
                     val salt=android.util.Base64.decode(p.getString("passwordSalt",""),android.util.Base64.DEFAULT)
                     val expected=android.util.Base64.decode(p.getString("passwordHash",""),android.util.Base64.DEFAULT)
-                    if(java.security.MessageDigest.isEqual(expected,deriveSecret(input.text.toString(),salt))){
+                    java.security.MessageDigest.isEqual(expected,deriveSecret(value,salt))
+                }catch(_:Exception){false}
+                runOnUiThread {
+                    if(isFinishing || !dialog.isShowing) return@runOnUiThread
+                    if(valid){
                         p.edit().putLong("lastBackgroundAt",0L).putInt("failedAttempts",0).putLong("lockoutUntil",0L).apply()
                         lockDialogShowing=false;dialog.dismiss();Toast.makeText(this,"OK",Toast.LENGTH_SHORT).show()
                     }else{
@@ -1174,7 +1183,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                         val edit=p.edit().putInt("failedAttempts",count)
                         try{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))?.play()}catch(_:Exception){}
                         denied.text="ACCESS DENIED · رمز نادرست است"
-                        input.setText("")
+                        input.setText("");input.isEnabled=true;dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
+                        checking=false
                         if(count>=5){
                             val stage=p.getInt("lockStage",0).coerceIn(0,3)
                             val durations=longArrayOf(1L,7L,30L,60L)
@@ -1185,13 +1195,26 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                             dialog.dismiss();lockDialogShowing=false;showUnlockDialog()
                         }else edit.apply()
                     }
-                }catch(_:Exception){denied.text="خطا در بررسی رمز"}
-            }
+                }
+            }.start()
+        }
+        dialog.setOnShowListener{
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            input.requestFocus()
+            input.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{verifyPassword()}
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{dialog.dismiss();lockDialogShowing=false;showRecoveryDialog()}
+            input.addTextChangedListener(object:android.text.TextWatcher{
+                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){
+                    if(requiredLength>0 && s?.length==requiredLength) input.post { verifyPassword() }
+                }
+                override fun afterTextChanged(s:android.text.Editable?){}
+            })
         }
         dialog.show()
     }
-    private fun showRecoveryDialog() {
+        private fun showRecoveryDialog() {
         val p=settingsPrefs(); val question=p.getString("recoveryQuestion",null)
         if(question.isNullOrBlank()) { Toast.makeText(this,"سؤال بازیابی تنظیم نشده است.",Toast.LENGTH_LONG).show(); showUnlockDialog(); return }
         val answer=EditText(this).apply { hint=question }
@@ -1294,7 +1317,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                             else{
                                 val salt=ByteArray(16).also{java.security.SecureRandom().nextBytes(it)}
                                 val hash=deriveSecret(value,salt)
-                                settingsPrefs().edit().putString("passwordMode",if(mode==0)"pin" else "mixed").putString("passwordSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).putString("passwordHash",android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP)).putInt("failedAttempts",0).putLong("lockoutUntil",0L).apply()
+                                settingsPrefs().edit().putString("passwordMode",if(mode==0)"pin" else "mixed").putString("passwordSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).putString("passwordHash",android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP)).putInt("passwordLength",value.length).putInt("failedAttempts",0).putLong("lockoutUntil",0L).apply()
                                 Toast.makeText(this,"رمز ورودی ذخیره شد.",Toast.LENGTH_SHORT).show()
                             }
                         }.show()
@@ -1302,19 +1325,36 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 }
                 1->{val times=arrayOf("هر بار خروج از برنامه","۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه");AlertDialog.Builder(this).setTitle("زمان قفل خودکار").setItems(times){_,n->settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15,30)[n]).apply();Toast.makeText(this,"زمان قفل ذخیره شد.",Toast.LENGTH_SHORT).show()}.show()}
                 2->{
-                    val q=EditText(this).apply{hint="سؤال امنیتی"}
-                    val a=EditText(this).apply{hint="پاسخ بازیابی"}
-                    val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(q,matchWidth());addView(a,matchWidth())}
-                    AlertDialog.Builder(this).setTitle("امنیت بیشتر · بازیابی رمز").setView(box).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
-                        if(q.text.isNotBlank()&&a.text.isNotBlank()){
-                            val h=java.security.MessageDigest.getInstance("SHA-256").digest(a.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
-                            settingsPrefs().edit().putString("recoveryQuestion",q.text.toString()).putString("recoveryHash",h).apply()
-                            Toast.makeText(this,"سؤال بازیابی ذخیره شد.",Toast.LENGTH_SHORT).show()
+                    val prefs=settingsPrefs()
+                    val savedQuestion=prefs.getString("recoveryQuestion",null)
+                    val summary=TextView(this).apply{
+                        text=if(savedQuestion.isNullOrBlank()) "هنوز سؤال بازیابی ثبت نشده است." else "سؤال ثبت‌شده: " + savedQuestion + "\nپاسخ: •••••••• (مخفی)"
+                        textSize=16f;setPadding(8,8,8,16)
+                    }
+                    val q=EditText(this).apply{hint="سؤال امنیتی";setText(savedQuestion?:"")}
+                    val a=EditText(this).apply{hint=if(savedQuestion.isNullOrBlank())"پاسخ بازیابی جدید" else "پاسخ جدید (برای تغییر سؤال)"}
+                    val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(summary,matchWidth());addView(q,matchWidth());addView(a,matchWidth())}
+                    val builder=AlertDialog.Builder(this).setTitle("سؤال و پاسخ بازیابی رمز").setView(box).setNegativeButton("بستن",null).setPositiveButton("ذخیره / جایگزینی",null)
+                    if(!savedQuestion.isNullOrBlank()) builder.setNeutralButton("حذف سؤال و پاسخ",null)
+                    val dlg=builder.create()
+                    dlg.setOnShowListener{
+                        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+                            if(q.text.isNotBlank()&&a.text.isNotBlank()){
+                                val h=java.security.MessageDigest.getInstance("SHA-256").digest(a.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
+                                prefs.edit().putString("recoveryQuestion",q.text.toString().trim()).putString("recoveryHash",h).apply()
+                                Toast.makeText(this,"سؤال و پاسخ بازیابی ذخیره شد؛ پاسخ مخفی می‌ماند.",Toast.LENGTH_SHORT).show()
+                                dlg.dismiss()
+                            }else Toast.makeText(this,"هر دو قسمت سؤال و پاسخ را وارد کن.",Toast.LENGTH_SHORT).show()
                         }
-                    }.show()
+                        if(!savedQuestion.isNullOrBlank()) dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{
+                            AlertDialog.Builder(this).setTitle("حذف اطلاعات بازیابی").setMessage("سؤال و پاسخ ذخیره‌شده حذف شوند؟").setNegativeButton("انصراف",null).setPositiveButton("حذف"){_,_->prefs.edit().remove("recoveryQuestion").remove("recoveryHash").apply();Toast.makeText(this,"اطلاعات بازیابی حذف شد.",Toast.LENGTH_SHORT).show()}.show()
+                            dlg.dismiss()
+                        }
+                    }
+                    dlg.show()
                 }
                 3->AlertDialog.Builder(this).setTitle("غیرفعال‌کردن قفل").setMessage("قفل ورود غیرفعال شود؟").setNegativeButton("انصراف",null).setPositiveButton("غیرفعال‌کردن"){_,_->
-                    settingsPrefs().edit().remove("passwordHash").remove("passwordSalt").remove("passwordMode").putInt("failedAttempts",0).putInt("lockStage",0).putLong("lockoutUntil",0L).putLong("lastBackgroundAt",0L).apply()
+                    settingsPrefs().edit().remove("passwordHash").remove("passwordSalt").remove("passwordMode").remove("passwordLength").putInt("failedAttempts",0).putInt("lockStage",0).putLong("lockoutUntil",0L).putLong("lastBackgroundAt",0L).apply()
                     Toast.makeText(this,"قفل ورود غیرفعال شد.",Toast.LENGTH_SHORT).show()
                 }.show()
             }
