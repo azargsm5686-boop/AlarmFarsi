@@ -80,6 +80,8 @@ class MainActivity : Activity() {
     private var voiceRecorder: android.media.MediaRecorder? = null
     private var activeRecordButton: Button? = null
     private var activeRecordSection: String = ""
+    private var alarmVoicePlayButton: Button? = null
+    private var birthdayPlaybackButton: Button? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -144,6 +146,7 @@ alarmPanel.addView(TextView(this).apply {
         val alarmVoicePlay = Button(this).apply { text = "▶ پخش صدای ضبط‌شده"; textSize = 11f; visibility = View.GONE
             setOnClickListener { val p=settingsPrefs().getString("recorded_آلارم","") ?: ""; if(File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
         }
+        alarmVoicePlayButton = alarmVoicePlay
         alarmVoiceRow.addView(alarmVoicePlay, LinearLayout.LayoutParams(0, 42, 1f))
         noteBox.addView(alarmVoiceRow, matchWidth())
         alarmPanel.addView(noteBox, matchWidth())
@@ -234,7 +237,9 @@ chequeSection = sectionTitle("یادآوری چک‌ها")
                     val entries = ChequeReminderStore.load(this@MainActivity)
                     val id = (entries.maxOfOrNull { it.id } ?: 0) + 1
                     val extra = " · بانک: " + chequeBank.text.toString().trim() + " · مبلغ: " + chequeAmount.text.toString().trim()
-                    val reminder = ChequeReminder(id, title + extra, due.timeInMillis)
+                    val recordedPath = settingsPrefs().getString("recorded_یادآوری چک","") ?: ""
+                    val voiceInfo = if(recordedPath.isNotBlank() && File(recordedPath).exists()) " · صدا: " + recordedPath else ""
+                    val reminder = ChequeReminder(id, title + extra + voiceInfo, due.timeInMillis)
                     entries.add(reminder); ChequeReminderStore.save(this@MainActivity, entries); ChequeReminderStore.schedule(this@MainActivity, reminder)
                     chequeTitle.setText(""); chequeBank.setText(""); chequeAmount.setText(""); chequeDate = null; chequeDateLabel.text = "تاریخ سررسید انتخاب نشده"; renderChequeReminders()
                 }
@@ -396,6 +401,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val birthdayPlayback = Button(this).apply { text = "▶ پخش صدای ضبط‌شده"; visibility = if (birthdaySoundUri.isBlank()) View.GONE else View.VISIBLE
             setOnClickListener { try { android.media.MediaPlayer().apply { setDataSource(this@MainActivity, Uri.parse(birthdaySoundUri)); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
         }
+        birthdayPlaybackButton = birthdayPlayback
         p.addView(birthdayPlayback,matchWidth())
         p.addView(Button(this).apply{text="ثبت تولد";setOnClickListener{
             val name=n.text.toString().trim();val by=y.text.toString().toIntOrNull();val mo=m.text.toString().toIntOrNull();val da=d.text.toString().toIntOrNull();val hh=h.text.toString().toIntOrNull();val mm=min.text.toString().toIntOrNull()
@@ -420,6 +426,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val upcoming=if(b.month<j[1]||(b.month==j[1]&&b.day<j[2]))j[0]+1 else j[0]
             val row=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(0,8,0,8)}
             row.addView(TextView(this).apply{text=b.name+"\nتولد: "+b.birthYear+"/"+b.month+"/"+b.day+"\nورود به سال "+(upcoming-b.birthYear+1)+" عمر · یادآوری "+String.format("%02d:%02d",b.hour,b.minute);textSize=15f})
+            if(b.soundUri.isNotBlank()) row.addView(Button(this).apply{text="▶ پخش صدای این تولد";setOnClickListener{try{android.media.MediaPlayer().apply{setDataSource(this@MainActivity,Uri.parse(b.soundUri));setOnPreparedListener{it.start()};setOnCompletionListener{it.release()};prepareAsync()}}catch(_:Exception){Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show()}}})
             row.addView(Button(this).apply{text="حذف";setOnClickListener{
                 val aid=500000+b.id;AlarmStore.cancel(this@MainActivity,aid);val alarms=AlarmStore.load(this@MainActivity);alarms.removeAll{it.id==aid};AlarmStore.save(this@MainActivity,alarms)
                 val all=ExtraFeatureStore.birthdays(this@MainActivity);all.removeAll{it.id==b.id};ExtraFeatureStore.saveBirthdays(this@MainActivity,all);drawBirthdays(list)
@@ -490,7 +497,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun toggleVoiceRecording(section:String,button:Button){
         if(voiceRecorder!=null){try{voiceRecorder?.stop()}catch(_:Exception){};voiceRecorder?.release();voiceRecorder=null;activeRecordButton?.text="● ضبط صدا";activeRecordButton=null
             val path=settingsPrefs().getString("recorded_${activeRecordSection}","")?: ""
-            if(File(path).exists()){if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد"};if(activeRecordSection=="تولد عزیزان"){birthdaySoundUri=Uri.fromFile(File(path)).toString();birthdaySoundLabel.text="صدای ضبط‌شده انتخاب شد"}}
+            if(File(path).exists()){
+                if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد";alarmVoicePlayButton?.visibility=View.VISIBLE}
+                if(activeRecordSection=="تولد عزیزان"){birthdaySoundUri=Uri.fromFile(File(path)).toString();birthdaySoundLabel.text="صدای ضبط‌شده انتخاب شد";birthdayPlaybackButton?.visibility=View.VISIBLE}
+            }
             Toast.makeText(this,"ضبط در بخش ${activeRecordSection} ذخیره شد.",Toast.LENGTH_SHORT).show();return}
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),813);Toast.makeText(this,"اجازه میکروفون را بده و دوباره ضبط را بزن.",Toast.LENGTH_LONG).show();return}
         try{val dir=File(sharedDataRoot(),section).apply{mkdirs()};val file=File(dir,"ضبط_${System.currentTimeMillis()}.m4a")
@@ -773,7 +783,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val c = Calendar.getInstance().apply { timeInMillis = reminder.at }
             val j = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH)+1, c.get(Calendar.DAY_OF_MONTH))
             val dateText = "%04d/%02d/%02d".format(j[0],j[1],j[2])
-            row.addView(TextView(this).apply { text = reminder.title + " · سررسید " + dateText + " · " + "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); textSize = 15f }, LinearWeight(1f))
+            row.addView(TextView(this).apply { text = reminder.title.substringBefore(" · صدا:") + " · سررسید " + dateText + " · " + "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); textSize = 15f }, LinearWeight(1f))
+            val voicePath = reminder.title.substringAfter(" · صدا:", "").trim()
+            if(voicePath.isNotBlank() && File(voicePath).exists()) row.addView(Button(this).apply{text="▶ صدا";setOnClickListener{try{android.media.MediaPlayer().apply{setDataSource(voicePath);setOnPreparedListener{it.start()};setOnCompletionListener{it.release()};prepareAsync()}}catch(_:Exception){Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show()}}})
             row.addView(Button(this).apply {
                 text = "حذف"
                 setOnClickListener {
