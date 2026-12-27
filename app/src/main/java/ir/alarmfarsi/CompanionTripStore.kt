@@ -46,7 +46,7 @@ class FriendTripReceiver:BroadcastReceiver(){
  override fun onReceive(c:Context, i:Intent?){
   val type=i?.getStringExtra("type")?:return;val id=i.getIntExtra("id",-1)
   val title=if(type=="friend")"یادآوری دیدار دوست" else "یادآوری سفر"
-  val body=if(type=="friend") CompanionTripStore.friends(c).firstOrNull{it.id==id}?.let{"فردا زمان دیدار با ${it.name} است."} else CompanionTripStore.trips(c).firstOrNull{it.id==id}?.let{"یک هفته تا سفر به ${it.destination} باقی مانده است."}
+  val body=if(type=="friend") CompanionTripStore.friends(c).firstOrNull{it.id==id}?.let{"فردا زمان دیدار با ${it.name} است."} else CompanionTripStore.trips(c).firstOrNull{it.id==id}?.let{"تا سفر به ${it.destination} پنج روز یا کمتر باقی مانده است."}
   if(body!=null){
    if(type=="trip"){
     val trip=CompanionTripStore.trips(c).firstOrNull{it.id==id}
