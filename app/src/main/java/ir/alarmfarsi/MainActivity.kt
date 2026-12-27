@@ -183,6 +183,7 @@ alarmPanel.addView(TextView(this).apply {
             }
         }, matchWidth())
 
+        alarmPanel.addView(recordButton("آلارم"), matchWidth())
         alarmPanel.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
         
         val chequePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -372,6 +373,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val pick=Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply{putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM);putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,"آهنگ تولد");putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)}
             startActivityForResult(pick,732)
         }},matchWidth())
+        p.addView(recordButton("تولد عزیزان"),matchWidth())
         p.addView(Button(this).apply{text="ثبت تولد";setOnClickListener{
             val name=n.text.toString().trim();val by=y.text.toString().toIntOrNull();val mo=m.text.toString().toIntOrNull();val da=d.text.toString().toIntOrNull();val hh=h.text.toString().toIntOrNull();val mm=min.text.toString().toIntOrNull()
             if(name.isBlank()||by==null||by !in 1200..1600||mo==null||mo !in 1..12||da==null||da !in 1..31||hh==null||hh !in 0..23||mm==null||mm !in 0..59){Toast.makeText(this@MainActivity,"اطلاعات تولد یا ساعت معتبر نیست.",Toast.LENGTH_LONG).show();return@setOnClickListener}
@@ -923,7 +925,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             addView(ArtworkView(this@MainActivity, kind), LinearLayout.LayoutParams(64, 64).apply { gravity = Gravity.CENTER })
             addView(TextView(this@MainActivity).apply { text = title; textSize = 22f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         }, 0)
-        if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی","دوستان","سفر")) panel.addView(recordButton(title),1,matchWidth())
+        if(title in listOf("یادآوری چک","کرنومتر","تایمر","برنامه ورزشی","دوستان","سفر")) panel.addView(recordButton(title),1,matchWidth())
         panel.addView(TextView(this).apply { text = "سازنده: فروشگاه رحیمی تبریز"; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 2) }, matchWidth())
         panel.addView(Button(this).apply { text = "www.tabvar.blogfa.com"; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF087E8B.toInt())); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tabvar.blogfa.com"))) } }, matchWidth())
         if(title in listOf("آلارم","یادآوری چک","کرنومتر","تایمر","تولد عزیزان","برنامه ورزشی")) {
@@ -1193,7 +1195,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val answer=EditText(this).apply { hint=question }
         AlertDialog.Builder(this).setTitle("بازیابی رمز").setView(answer).setCancelable(false).setPositiveButton("بررسی"){_,_->
             val actual=java.security.MessageDigest.getInstance("SHA-256").digest(answer.text.toString().trim().lowercase(Locale.ROOT).toByteArray()).joinToString(""){"%02x".format(it)}
-            if(actual==(p.getString("recoveryHash","")?: "")) { p.edit().remove("passwordHash").remove("passwordSalt").putLong("lastBackgroundAt",0L).apply(); lockDialogShowing=false; Toast.makeText(this,"رمز حذف شد؛ رمز تازه را از تنظیمات تعیین کن.",Toast.LENGTH_LONG).show() }
+            if(actual==(p.getString("recoveryHash","")?: "")) { p.edit().remove("passwordHash").remove("passwordSalt").putLong("lastBackgroundAt",0L).putInt("failedAttempts",0).putInt("lockStage",0).putLong("lockoutUntil",0L).apply(); lockDialogShowing=false; Toast.makeText(this,"رمز حذف شد؛ رمز تازه را از تنظیمات تعیین کن.",Toast.LENGTH_LONG).show() }
             else { Toast.makeText(this,"پاسخ بازیابی نادرست است.",Toast.LENGTH_LONG).show(); showUnlockDialog() }
         }.setNegativeButton("بازگشت"){_,_->showUnlockDialog()}.show()
     }
