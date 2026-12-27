@@ -30,5 +30,7 @@ class BootReceiver : BroadcastReceiver() {
             else ChequeReminderStore.schedule(context, reminder)
         }
         ChequeReminderStore.save(context, reminders)
+        CompanionTripStore.friends(context).forEach { e -> CompanionTripStore.schedule(context, "friend", e.id, CompanionTripStore.reminderTime(e.nextMeeting, 1)) }
+        CompanionTripStore.trips(context).forEach { e -> CompanionTripStore.schedule(context, "trip", e.id, CompanionTripStore.reminderTime(e.date, 7)) }
     }
 }
