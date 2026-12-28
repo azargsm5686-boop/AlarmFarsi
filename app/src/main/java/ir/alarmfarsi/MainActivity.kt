@@ -352,11 +352,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }, LinearLayout.LayoutParams(58,58))
         content.addView(settingsBar, matchWidth())
         val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
-        dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
-        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 32.5f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 22.1f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
-        dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
+        dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(60, 60).apply { gravity = Gravity.CENTER })
+        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 15f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         firstRow.addView(homeCard("آلارم", "alarm") { showSection(alarmPanel) }, LinearWeight())
         firstRow.addView(homeCard("یادآوری چک", "cheque") { showSection(chequePanel) }, LinearWeight())
@@ -500,7 +500,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun drawFriends(list:LinearLayout){list.removeAllViews();CompanionTripStore.friends(this).sortedBy{it.nextMeeting}.forEach{e->
         val friendRow=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         friendRow.addView(TextView(this@MainActivity).apply{text="نام دوست: ${e.name}";textSize=16f},matchWidth())
-        friendRow.addView(TextView(this@MainActivity).apply{text="شماره موبایل: ${e.phone}";textSize=16f},matchWidth())
+        friendRow.addView(TextView(this@MainActivity).apply{text="شماره موبایل: ${e.phone}";textSize=14f;setTypeface(null,android.graphics.Typeface.BOLD)},matchWidth())
         if(e.phone.isNotBlank()) friendRow.addView(Button(this@MainActivity).apply{text="تماس";setOnClickListener{startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(e.phone))))}})
         friendRow.addView(TextView(this@MainActivity).apply{text="آخرین دیدار: ${e.lastMeeting} · دیدار بعدی: ${e.nextMeeting}";textSize=16f},matchWidth())
         list.addView(friendRow,matchWidth())
@@ -1099,8 +1099,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             setOnClickListener { action() }
         }
         card.addView(ArtworkView(this, kind), LinearLayout.LayoutParams(72, 72))
-        card.addView(TextView(this).apply { text = label; textSize = 17f; gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()); setPadding(0, 8, 0, 0) }, matchWidth())
-        return card.also { it.layoutParams = LinearLayout.LayoutParams(0, 140, 1f).apply { setMargins(6, 6, 6, 6) } }
+        card.addView(TextView(this).apply { text = label; textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()); setPadding(0, 8, 0, 0) }, matchWidth())
+        return card.also { it.layoutParams = LinearLayout.LayoutParams(0, 116, 1f).apply { setMargins(6, 6, 6, 6) } }
     }
 
     private class ArtworkView(context: Context, private val kind: String) : View(context) {
@@ -1257,8 +1257,6 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(art,matchWidth());addView(input,matchWidth());addView(denied,matchWidth())}
         val dialog=AlertDialog.Builder(this).setTitle("آلارم رحیمی").setView(box).setCancelable(false).setNeutralButton("بازیابی رمز",null).create()
         var checking=false
-        val passwordHandler=android.os.Handler(android.os.Looper.getMainLooper())
-        var pendingPasswordCheck:Runnable?=null
         fun verifyPassword(){
             val value=input.text.toString()
             if(checking || value.isEmpty() || (requiredLength>0 && value.length!=requiredLength)) return
@@ -1309,17 +1307,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             input.addTextChangedListener(object:android.text.TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
                 override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){
-                    pendingPasswordCheck?.let{passwordHandler.removeCallbacks(it)}
-                    if(requiredLength>0 && s?.length==requiredLength) {
-                        verifyPassword()
-                    } else if(requiredLength==0 && !s.isNullOrEmpty()) {
-                        val candidate=s.toString()
-                        val task=Runnable {
-                            if(input.text.toString()==candidate) verifyPassword()
-                        }
-                        pendingPasswordCheck=task
-                        passwordHandler.postDelayed(task,450L)
-                    }
+                    if(requiredLength>0 && s?.length==requiredLength) verifyPassword()
                 }
                 override fun afterTextChanged(s:android.text.Editable?){}
             })
@@ -1383,7 +1371,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun applyTextSize(v:View,size:Float) {
         if(v is TextView && v !is EditText) {
             val baseSize=(v.tag as? Float) ?: v.textSize.also { v.tag=it }
-            val scale=(size/17f)*1.3f
+            val scale=(size/17f)
             v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseSize*scale)
         }
         if(v is ViewGroup) for(i in 0 until v.childCount) applyTextSize(v.getChildAt(i),size)
