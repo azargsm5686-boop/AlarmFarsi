@@ -1300,7 +1300,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             input.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{dialog.dismiss();lockDialogShowing=false;showRecoveryDialog()}
             input.setOnEditorActionListener { _, actionId, event ->
-                val done=actionId==android.view.inputmethod.EditorInfo.IME_ACTION_DONE || (event?.keyCode==android.view.KeyEvent.KEYCODE_ENTER && event.action==android.view.KeyEvent.ACTION_UP)
+                val done=actionId==android.view.inputmethod.EditorInfo.IME_ACTION_DONE || (event?.let { it.keyCode==android.view.KeyEvent.KEYCODE_ENTER && it.action==android.view.KeyEvent.ACTION_UP } == true)
                 if(done && requiredLength==0) verifyPassword()
                 done
             }
