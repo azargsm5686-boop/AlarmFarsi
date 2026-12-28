@@ -81,6 +81,7 @@ class MainActivity : Activity() {
     private var activeRecordButton: Button? = null
     private var activeRecordSection: String = ""
     private var alarmVoicePlayButton: Button? = null
+    private var alarmVoiceDeleteButton: Button? = null
     private var birthdayPlaybackButton: Button? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,14 +141,37 @@ alarmPanel.addView(TextView(this).apply {
             textSize = 17f
         }
         val noteBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        noteBox.addView(note, matchWidth())
-        val alarmVoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        alarmVoiceRow.addView(recordButton("آلارم").apply { textSize = 11f; minHeight = 38; minimumHeight = 38 }, LinearLayout.LayoutParams(112, 42))
-        val alarmVoicePlay = Button(this).apply { text = "▶ پخش صدای ضبط‌شده"; textSize = 11f; visibility = View.GONE
+        val noteFrame = android.widget.FrameLayout(this)
+        note.setPadding(12, 12, 68, 12)
+        noteFrame.addView(note, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val alarmRecordCircle = Button(this).apply {
+            text = "●"; textSize = 24f; gravity = Gravity.CENTER; contentDescription = "ضبط صدای یادداشت آلارم"
+            setTextColor(0xFFFFFFFF.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFFD32F2F.toInt()); setStroke(2,0xFF9B1C1C.toInt()) }
+            setOnClickListener { toggleVoiceRecording("آلارم", this) }
+        }
+        noteFrame.addView(alarmRecordCircle, android.widget.FrameLayout.LayoutParams(52,52,Gravity.TOP or Gravity.END).apply { setMargins(0,6,6,0) })
+        noteBox.addView(noteFrame, matchWidth())
+        val alarmVoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; visibility = View.GONE }
+        val alarmVoicePlay = Button(this).apply { text = "صدا"; textSize = 13f
             setOnClickListener { val p=settingsPrefs().getString("recorded_آلارم","") ?: ""; if(File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
         }
+        val alarmVoiceDelete = Button(this).apply { text = "حذف"; textSize = 13f
+            setOnClickListener {
+                val path=settingsPrefs().getString("recorded_آلارم","") ?: ""
+                if(path.isNotBlank()) File(path).delete()
+                settingsPrefs().edit().remove("recorded_آلارم").apply()
+                selectedSoundUri=""; soundLabel.text="آهنگ: صدای پیش‌فرض گوشی"
+                alarmVoiceRow.visibility=View.GONE
+                Toast.makeText(this@MainActivity,"صدای ضبط‌شده حذف شد.",Toast.LENGTH_SHORT).show()
+            }
+        }
         alarmVoicePlayButton = alarmVoicePlay
-        alarmVoiceRow.addView(alarmVoicePlay, LinearLayout.LayoutParams(0, 42, 1f))
+        alarmVoiceDeleteButton = alarmVoiceDelete
+        alarmVoiceRow.addView(alarmVoicePlay, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        alarmVoiceRow.addView(alarmVoiceDelete, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val existingAlarmVoice=settingsPrefs().getString("recorded_آلارم","") ?: ""
+        if(existingAlarmVoice.isNotBlank() && File(existingAlarmVoice).exists()) alarmVoiceRow.visibility=View.VISIBLE
         noteBox.addView(alarmVoiceRow, matchWidth())
         alarmPanel.addView(noteBox, matchWidth())
 
@@ -308,11 +332,28 @@ aboutPanel.addView(sectionTitle("دربارهٔ برنامه"))
 
         
 val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL }
-        settingsBar.addView(Button(this).apply { text = "⚙"; textSize = 25f; contentDescription = "تنظیمات"; setOnClickListener { showAppSettings() } }, LinearLayout.LayoutParams(58, 52))
+        settingsBar.addView(object : View(this) {
+            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            init { contentDescription="تنظیمات"; isClickable=true; setOnClickListener { showAppSettings() } }
+            override fun onDraw(canvas:android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val cx=width/2f; val cy=height/2f; val radius=minOf(width,height)*0.43f
+                paint.color=0xFF17324D.toInt(); paint.style=android.graphics.Paint.Style.FILL
+                canvas.drawCircle(cx,cy,radius,paint)
+                paint.color=0xFF6FA8C8.toInt(); paint.style=android.graphics.Paint.Style.STROKE; paint.strokeWidth=2.5f
+                canvas.drawCircle(cx,cy,radius-1f,paint)
+                paint.style=android.graphics.Paint.Style.FILL; paint.color=android.graphics.Color.WHITE
+                canvas.save(); canvas.translate(cx,cy)
+                for(i in 0 until 8){canvas.save();canvas.rotate(i*45f);canvas.drawRoundRect(-4f,-radius*0.68f,4f,-radius*0.25f,2f,2f,paint);canvas.restore()}
+                canvas.drawCircle(0f,0f,radius*0.43f,paint)
+                paint.color=0xFF17324D.toInt();canvas.drawCircle(0f,0f,radius*0.19f,paint)
+                canvas.restore()
+            }
+        }, LinearLayout.LayoutParams(58,58))
         content.addView(settingsBar, matchWidth())
         val dashboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 18) }
         dashboard.addView(ArtworkView(this, "alarm"), LinearLayout.LayoutParams(82, 82).apply { gravity = Gravity.CENTER })
-        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 35.1f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
+        dashboard.addView(TextView(this).apply { text = "آلارم رحیمی"; textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = jalaliToday(); textSize = 32.5f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(0xFF17324D.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = gregorianToday(); textSize = 22.1f; gravity = Gravity.CENTER; setTextColor(0xFF527080.toInt()) }, matchWidth())
         dashboard.addView(TextView(this).apply { text = "دسترسی سریع"; textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 10) }, matchWidth())
@@ -495,16 +536,16 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     };if(list.childCount==0)list.addView(TextView(this).apply{text="سفری ثبت نشده است"})}
     private fun recordButton(section:String)=Button(this).apply{text="● ضبط صدا";setTextColor(0xFFFFFFFF.toInt());setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD32F2F.toInt()));setOnClickListener{toggleVoiceRecording(section,this)}}
     private fun toggleVoiceRecording(section:String,button:Button){
-        if(voiceRecorder!=null){try{voiceRecorder?.stop()}catch(_:Exception){};voiceRecorder?.release();voiceRecorder=null;activeRecordButton?.text="● ضبط صدا";activeRecordButton=null
+        if(voiceRecorder!=null){try{voiceRecorder?.stop()}catch(_:Exception){};voiceRecorder?.release();voiceRecorder=null;activeRecordButton?.text=if(activeRecordSection=="آلارم") "●" else "● ضبط صدا";activeRecordButton=null
             val path=settingsPrefs().getString("recorded_${activeRecordSection}","")?: ""
             if(File(path).exists()){
-                if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد";alarmVoicePlayButton?.visibility=View.VISIBLE}
+                if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد";alarmVoicePlayButton?.parent?.let{(it as? View)?.visibility=View.VISIBLE}}
                 if(activeRecordSection=="تولد عزیزان"){birthdaySoundUri=Uri.fromFile(File(path)).toString();birthdaySoundLabel.text="صدای ضبط‌شده انتخاب شد";birthdayPlaybackButton?.visibility=View.VISIBLE}
             }
             Toast.makeText(this,"ضبط در بخش ${activeRecordSection} ذخیره شد.",Toast.LENGTH_SHORT).show();return}
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),813);Toast.makeText(this,"اجازه میکروفون را بده و دوباره ضبط را بزن.",Toast.LENGTH_LONG).show();return}
         try{val dir=File(sharedDataRoot(),section).apply{mkdirs()};val file=File(dir,"ضبط_${System.currentTimeMillis()}.m4a")
-            voiceRecorder=android.media.MediaRecorder().apply{setAudioSource(android.media.MediaRecorder.AudioSource.MIC);setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);setOutputFile(file.absolutePath);prepare();start()}
+            voiceRecorder=android.media.MediaRecorder().apply{setAudioSource(android.media.MediaRecorder.AudioSource.MIC);setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);setAudioSamplingRate(44100);setAudioEncodingBitRate(192000);setAudioChannels(1);setOutputFile(file.absolutePath);prepare();start()}
             activeRecordSection=section;activeRecordButton=button;button.text="■ توقف و ذخیره";settingsPrefs().edit().putString("recorded_${section}",file.absolutePath).apply()
         }catch(e:Exception){voiceRecorder?.release();voiceRecorder=null;Toast.makeText(this,"ضبط صدا آغاز نشد.",Toast.LENGTH_LONG).show()}
     }
@@ -1204,6 +1245,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val input=EditText(this).apply{
             hint=if(pin)"پین چهاررقمی" else "رمز عبور"
             inputType=if(pin) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             textSize=24f;gravity=Gravity.CENTER;setSingleLine(true)
             if(requiredLength>0) filters=arrayOf(android.text.InputFilter.LengthFilter(requiredLength))
         }
@@ -1213,14 +1255,14 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         val denied=TextView(this).apply{text="";textSize=16f;gravity=Gravity.CENTER;setTextColor(0xFFD32F2F.toInt())}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(art,matchWidth());addView(input,matchWidth());addView(denied,matchWidth())}
-        val dialog=AlertDialog.Builder(this).setTitle("آلارم رحیمی").setView(box).setCancelable(false).setPositiveButton("باز کردن",null).setNeutralButton("بازیابی رمز",null).create()
+        val dialog=AlertDialog.Builder(this).setTitle("آلارم رحیمی").setView(box).setCancelable(false).setNeutralButton("بازیابی رمز",null).create()
         var checking=false
         fun verifyPassword(){
             val value=input.text.toString()
             if(checking || value.isEmpty() || (requiredLength>0 && value.length!=requiredLength)) return
             checking=true
             denied.text=""
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
+            input.isEnabled=false
             Thread {
                 val valid=try{
                     val salt=android.util.Base64.decode(p.getString("passwordSalt",""),android.util.Base64.DEFAULT)
@@ -1237,7 +1279,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                         val edit=p.edit().putInt("failedAttempts",count)
                         try{android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))?.play()}catch(_:Exception){}
                         denied.text="ACCESS DENIED · رمز نادرست است"
-                        input.setText("");dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true
+                        input.isEnabled=true;input.setText("")
                         checking=false
                         if(count>=5){
                             val stage=p.getInt("lockStage",0).coerceIn(0,3)
@@ -1256,8 +1298,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
             input.requestFocus()
             input.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{verifyPassword()}
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{dialog.dismiss();lockDialogShowing=false;showRecoveryDialog()}
+            input.setOnEditorActionListener { _, actionId, event ->
+                val done=actionId==android.view.inputmethod.EditorInfo.IME_ACTION_DONE || (event?.keyCode==android.view.KeyEvent.KEYCODE_ENTER && event.action==android.view.KeyEvent.ACTION_UP)
+                if(done && requiredLength==0) verifyPassword()
+                done
+            }
             input.addTextChangedListener(object:android.text.TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
                 override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){
