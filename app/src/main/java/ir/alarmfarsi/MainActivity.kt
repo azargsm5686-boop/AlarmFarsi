@@ -1257,6 +1257,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(art,matchWidth());addView(input,matchWidth());addView(denied,matchWidth())}
         val dialog=AlertDialog.Builder(this).setTitle("آلارم رحیمی").setView(box).setCancelable(false).setNeutralButton("بازیابی رمز",null).create()
         var checking=false
+        val passwordHandler=android.os.Handler(android.os.Looper.getMainLooper())
+        var pendingPasswordCheck:Runnable?=null
         fun verifyPassword(){
             val value=input.text.toString()
             if(checking || value.isEmpty() || (requiredLength>0 && value.length!=requiredLength)) return
@@ -1307,7 +1309,17 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             input.addTextChangedListener(object:android.text.TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
                 override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){
-                    if(requiredLength>0 && s?.length==requiredLength) verifyPassword()
+                    pendingPasswordCheck?.let{passwordHandler.removeCallbacks(it)}
+                    if(requiredLength>0 && s?.length==requiredLength) {
+                        verifyPassword()
+                    } else if(requiredLength==0 && !s.isNullOrEmpty()) {
+                        val candidate=s.toString()
+                        val task=Runnable {
+                            if(input.text.toString()==candidate) verifyPassword()
+                        }
+                        pendingPasswordCheck=task
+                        passwordHandler.postDelayed(task,450L)
+                    }
                 }
                 override fun afterTextChanged(s:android.text.Editable?){}
             })
