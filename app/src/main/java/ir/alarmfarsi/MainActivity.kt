@@ -1307,7 +1307,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             input.addTextChangedListener(object:android.text.TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
                 override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){
-                    if(requiredLength>0 && s?.length==requiredLength) input.post { verifyPassword() }
+                    if(requiredLength>0 && s?.length==requiredLength) verifyPassword()
                 }
                 override fun afterTextChanged(s:android.text.Editable?){}
             })
