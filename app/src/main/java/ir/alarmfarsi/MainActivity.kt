@@ -760,10 +760,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             2 -> "monthly"
             else -> "once"
         }
-        val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
+        val firstDay = settingsPrefs().getInt("firstDayOfWeek", Calendar.SATURDAY)
+        val dayValues = (0..6).map { ((firstDay - 1 + it) % 7) + 1 }
         val chosenDays = when (mode) {
             "weekdays" -> dayChecks.mapIndexedNotNull { index, cb -> if (cb.isChecked) dayValues[index] else null }
-            "monthly" -> listOf(monthDayPicker.value)
             else -> emptyList()
         }
         if (mode == "weekdays" && chosenDays.isEmpty()) {
