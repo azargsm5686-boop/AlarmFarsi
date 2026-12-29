@@ -848,9 +848,21 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             .sortedWith(compareBy<AlarmItem> { if (it.at > now) 0 else 1 }.thenBy { if (it.at > now) it.at else -it.at })
         if (items.isEmpty()) { alarmList.addView(TextView(this).apply { text = "هنوز آلارمی ثبت نشده است" }); return }
         items.forEach { item ->
-            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 5, 8, 5)
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF4F8FA.toInt()); cornerRadius = 16f; setStroke(2, 0xFF9FB8C8.toInt()) } }
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(8, 5, 8, 5)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFFF4F8FA.toInt())
+                    cornerRadius = 16f
+                    setStroke(2, 0xFF9FB8C8.toInt())
+                }
+            }
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            }
             val date = Calendar.getInstance().apply { timeInMillis = item.at }
             val j = gregorianToJalali(date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH))
             val mode = when (item.repeat) {
@@ -858,13 +870,27 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 "monthly" -> "روز " + (item.days.firstOrNull() ?: 1) + " · ماه‌ها: " + item.months.joinToString("، ")
                 else -> "یک‌باره"
             }
-            details.addView(TextView(this).apply { text = "%02d:%02d".format(item.hour,item.minute); textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD) })
-            details.addView(TextView(this).apply { text = "%04d/%02d/%02d".format(j[0],j[1],j[2]); textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD) })
-            details.addView(TextView(this).apply { text = "%04d/%02d/%02d".format(date.get(Calendar.YEAR),date.get(Calendar.MONTH)+1,date.get(Calendar.DAY_OF_MONTH)); textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD) })
-            details.addView(TextView(this).apply { text = mode; textSize = 14f })
+            val dateRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            fun datePart(value: String, size: Float) = TextView(this).apply {
+                text = value
+                textSize = size
+                gravity = Gravity.CENTER_VERTICAL
+                textDirection = View.TEXT_DIRECTION_LTR
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(0, 0, 10, 0)
+            }
+            dateRow.addView(datePart("%d:%02d".format(item.hour, item.minute), 19f))
+            dateRow.addView(datePart("%02d/%02d/%02d".format(j[0] % 100, j[1], j[2]), 16f))
+            dateRow.addView(datePart("%02d/%02d/%02d".format(date.get(Calendar.YEAR) % 100, date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH)), 16f))
+            details.addView(dateRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            details.addView(TextView(this).apply { text = mode; textSize = 14f; gravity = Gravity.RIGHT })
             if (item.repeat == "weekdays") {
                 val firstDay = settingsPrefs().getInt("firstDayOfWeek", Calendar.SATURDAY)
-                val daysRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                val daysRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
                 repeat(7) { index ->
                     val dayValue = ((firstDay - 1 + index) % 7) + 1
                     val selected = dayValue in item.days
@@ -881,38 +907,26 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 textSize = 17f
                 setTextColor(android.graphics.Color.RED)
                 setTypeface(null, android.graphics.Typeface.BOLD)
+                gravity = Gravity.RIGHT
                 setPadding(0, 2, 0, 0)
                 setSingleLine(true)
                 maxLines = 1
             }
             details.addView(noteText)
-            // Match other full-width boxes; expand only when a one-line note needs more room.
-            val baseCardWidth = alarmList.width.takeIf { it > 0 }
-                ?: resources.displayMetrics.widthPixels
-            val noteRequiredWidth = kotlin.math.ceil(noteText.paint.measureText(item.note)).toInt() +
-                56 + 40 + 32
-            val cardWidth = maxOf(baseCardWidth, noteRequiredWidth)
-            card.addView(details, LinearLayout.LayoutParams(
-                cardWidth - 56 - 32, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
+            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
             actions.addView(alarmCircle(true) { editAlarm(item) })
             actions.addView(alarmCircle(false) {
                 AlarmStore.cancel(this@MainActivity, item.id)
-                val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
+                val all = AlarmStore.load(this@MainActivity)
+                all.removeAll { it.id == item.id }
+                AlarmStore.save(this@MainActivity, all)
+                renderAlarms()
             })
             card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val cardScroller = android.widget.HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                clipToPadding = false
-                addView(card, ViewGroup.LayoutParams(
-                    cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT
-                ))
-            }
-            alarmList.addView(cardScroller, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-            alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+            alarmList.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
 
