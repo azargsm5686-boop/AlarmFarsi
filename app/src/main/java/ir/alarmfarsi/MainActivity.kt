@@ -876,8 +876,17 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 }
                 details.addView(daysRow)
             }
-            details.addView(TextView(this).apply { text = item.note; textSize = 17f; setTextColor(android.graphics.Color.RED); setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,6,0,2) })
-            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            details.addView(TextView(this).apply {
+                text = item.note
+                textSize = 17f
+                setTextColor(android.graphics.Color.RED)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(0, 6, 0, 2)
+                setSingleLine(true)
+                maxLines = 1
+            })
+            // Keep the note on one line and let its natural width determine the card width.
+            card.addView(details, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
             actions.addView(alarmCircle(true) { editAlarm(item) })
             actions.addView(alarmCircle(false) {
@@ -885,7 +894,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
             })
             card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
-            alarmList.addView(card, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt().coerceAtLeast(220), ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
+            alarmList.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
