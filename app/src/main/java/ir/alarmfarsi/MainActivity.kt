@@ -956,11 +956,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 gravity = Gravity.CENTER_VERTICAL
                 textDirection = View.TEXT_DIRECTION_LTR
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(0, 0, 10, 0)
+                setPadding(0, 0, 24, 0)
             }
-            dateRow.addView(datePart("%d:%02d".format(item.hour, item.minute), 19f))
-            dateRow.addView(datePart("%02d/%02d/%02d".format(j[0] % 100, j[1], j[2]), 16f))
-            dateRow.addView(datePart("%02d/%02d/%02d".format(date.get(Calendar.YEAR) % 100, date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH)), 16f))
+            dateRow.addView(datePart("%d:%02d".format(item.hour, item.minute), 20f))
+            dateRow.addView(datePart("%02d/%02d/%02d".format(j[0] % 100, j[1], j[2]), 17f))
+            dateRow.addView(datePart("%02d/%02d/%02d".format(date.get(Calendar.YEAR) % 100, date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH)), 17f))
             details.addView(dateRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             details.addView(TextView(this).apply { text = mode; textSize = 14f; gravity = Gravity.RIGHT })
             if (item.repeat == "weekdays") {
