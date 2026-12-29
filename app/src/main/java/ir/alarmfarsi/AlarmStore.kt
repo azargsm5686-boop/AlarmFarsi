@@ -83,24 +83,33 @@ object AlarmStore {
     }
 
     fun nextOccurrence(item: AlarmItem, from: Long): Long {
-        val next = Calendar.getInstance().apply {
-            timeInMillis = item.at
-            when (item.repeat) {
-                "daily" -> add(Calendar.DAY_OF_YEAR, 1)
-                "weekly" -> add(Calendar.DAY_OF_YEAR, 7)
-                "annual" -> add(Calendar.YEAR, 1)
+        val next = Calendar.getInstance().apply { timeInMillis = item.at }
+        when (item.repeat) {
+            "weekdays" -> {
+                val allowed = item.days.toSet()
+                do { next.add(Calendar.DAY_OF_YEAR, 1) } while (next.timeInMillis <= from || next.get(Calendar.DAY_OF_WEEK) !in allowed)
             }
-        }
-        if (item.repeat == "weekdays") {
-            val allowed = item.days.toSet()
-            do { if (next.timeInMillis <= from || next.get(Calendar.DAY_OF_WEEK) !in allowed) next.add(Calendar.DAY_OF_YEAR, 1) } while (next.get(Calendar.DAY_OF_WEEK) !in allowed || next.timeInMillis <= from)
-        } else while (next.timeInMillis <= from) {
-            when (item.repeat) {
-                "weekly" -> next.add(Calendar.DAY_OF_YEAR, 7)
-                "annual" -> next.add(Calendar.YEAR, 1)
-                else -> next.add(Calendar.DAY_OF_YEAR, 1)
+            "monthly" -> {
+                val wantedDay = item.days.firstOrNull() ?: next.get(Calendar.DAY_OF_MONTH)
+                do {
+                    next.add(Calendar.MONTH, 1)
+                    next.set(Calendar.DAY_OF_MONTH, 1)
+                    while (wantedDay > next.getActualMaximum(Calendar.DAY_OF_MONTH)) next.add(Calendar.MONTH, 1)
+                    next.set(Calendar.DAY_OF_MONTH, wantedDay)
+                } while (next.timeInMillis <= from)
+            }
+            else -> {
+                do {
+                    when (item.repeat) {
+                        "daily" -> next.add(Calendar.DAY_OF_YEAR, 1)
+                        "weekly" -> next.add(Calendar.DAY_OF_YEAR, 7)
+                        "annual" -> next.add(Calendar.YEAR, 1)
+                        else -> next.add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                } while (next.timeInMillis <= from)
             }
         }
         return next.timeInMillis
     }
+}
 }
