@@ -886,8 +886,15 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 maxLines = 1
             }
             details.addView(noteText)
-            // Match the registered-alarm card width to the full-width creator website box.
-            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            // Keep the normal card as wide as the creator website box, and grow it for longer notes.
+            val screenWidth = resources.displayMetrics.widthPixels
+            val baseCardWidth = screenWidth
+            val noteRequiredWidth = kotlin.math.ceil(noteText.paint.measureText(item.note)).toInt() +
+                56 + 40 + 24
+            val cardWidth = maxOf(baseCardWidth, noteRequiredWidth)
+            card.addView(details, LinearLayout.LayoutParams(
+                cardWidth - 56 - 40, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
             val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
             actions.addView(alarmCircle(true) { editAlarm(item) })
             actions.addView(alarmCircle(false) {
@@ -895,7 +902,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
             })
             card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
-            alarmList.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            alarmList.addView(card, LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
