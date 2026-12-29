@@ -188,12 +188,11 @@ alarmPanel.addView(TextView(this).apply {
         val daysTitle = TextView(this).apply { text = "روزهای فعال آلارم:"; textSize = 15f; visibility = View.GONE }
         alarmPanel.addView(daysTitle, matchWidth())
         val daysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        val dayNames = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
-        val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
-        dayNames.forEachIndexed { index, name ->
-            val cb = CheckBox(this).apply { text = name; isChecked = true; textSize = 12f }
+        repeat(7) { index ->
+            val cb = CheckBox(this).apply { text = (index + 1).toString(); isChecked = true; textSize = 13f; gravity = Gravity.CENTER; buttonDrawable = null; background = squareToggleBackground(true) }
+            cb.setOnCheckedChangeListener { button, checked -> button.background = squareToggleBackground(checked) }
             dayChecks.add(cb)
-            daysRow.addView(cb, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            daysRow.addView(cb, LinearLayout.LayoutParams(38, 38).apply { setMargins(2, 3, 2, 3) })
         }
         daysRow.visibility = View.GONE
         alarmPanel.addView(daysRow, matchWidth())
@@ -836,7 +835,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val j = gregorianToJalali(date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH))
             val mode = when (item.repeat) {
                 "weekdays" -> "هفتگی"
-                "monthly" -> "روز " + (item.days.firstOrNull() ?: 1) + " هر ماه"
+                "monthly" -> "روز " + (item.days.firstOrNull() ?: 1) + " · ماه‌ها: " + item.months.joinToString("، ")
                 else -> "یک‌باره"
             }
             details.addView(TextView(this).apply { text = "%02d:%02d".format(item.hour,item.minute); textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD) })
@@ -844,20 +843,20 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             details.addView(TextView(this).apply { text = "%04d/%02d/%02d".format(date.get(Calendar.YEAR),date.get(Calendar.MONTH)+1,date.get(Calendar.DAY_OF_MONTH)); textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD) })
             details.addView(TextView(this).apply { text = mode; textSize = 14f })
             if (item.repeat == "weekdays") {
-                val dayNames = listOf("ش","ی","د","س","چ","پ","ج")
-                val dayValues = listOf(Calendar.SATURDAY,Calendar.SUNDAY,Calendar.MONDAY,Calendar.TUESDAY,Calendar.WEDNESDAY,Calendar.THURSDAY,Calendar.FRIDAY)
+                val firstDay = settingsPrefs().getInt("firstDayOfWeek", Calendar.SATURDAY)
                 val daysRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                dayNames.forEachIndexed { index, name ->
-                    val selected = dayValues[index] in item.days
+                repeat(7) { index ->
+                    val dayValue = ((firstDay - 1 + index) % 7) + 1
+                    val selected = dayValue in item.days
                     daysRow.addView(TextView(this@MainActivity).apply {
-                        text = if (selected) "✓\n$name" else "\n$name"; gravity = Gravity.CENTER; textSize = 12f
+                        text = (index + 1).toString(); gravity = Gravity.CENTER; textSize = 13f
                         setTextColor(if (selected) android.graphics.Color.WHITE else 0xFF388E3C.toInt())
-                        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 7f; setColor(if (selected) 0xFF43A047.toInt() else 0xFFEAF4EA.toInt()); setStroke(1,0xFF43A047.toInt()) }
-                    }, LinearLayout.LayoutParams(34, 38).apply { setMargins(2, 4, 2, 4) })
+                        background = squareToggleBackground(selected)
+                    }, LinearLayout.LayoutParams(38, 38).apply { setMargins(2, 3, 2, 3) })
                 }
                 details.addView(daysRow)
             }
-            details.addView(TextView(this).apply { text = item.note; textSize = 17f; setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,6,0,2) })
+            details.addView(TextView(this).apply { text = item.note; textSize = 17f; setTextColor(android.graphics.Color.RED); setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,6,0,2) })
             card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
             actions.addView(alarmCircle(true) { editAlarm(item) })
@@ -866,7 +865,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
             })
             card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
-            alarmList.addView(card, matchWidth())
+            alarmList.addView(card, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt().coerceAtLeast(220), ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
@@ -1422,11 +1421,48 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
     private fun settingsPrefs() = getSharedPreferences("rahimi_settings", MODE_PRIVATE)
     private fun showAppSettings() {
-        val options = arrayOf("انتخاب زبان", "انتخاب تم برنامه", "اندازه نوشتار", "رنگ زمینه یادداشت‌ها", "نوع قلم", "مسیر ثبت در حافظه", "امنیت و رمز ورودی")
+        val options = arrayOf("انتخاب زبان", "انتخاب تم برنامه", "اندازه نوشتار", "رنگ زمینه یادداشت‌ها", "نوع قلم", "مسیر ثبت در حافظه", "امنیت و رمز ورودی", "انتخاب روز اول هفته")
         AlertDialog.Builder(this).setTitle("تنظیمات آلارم رحیمی").setItems(options) { _, i ->
-            when(i) { 0 -> chooseAppLanguage(); 1 -> chooseAppTheme(); 2 -> chooseTextSize(); 3 -> chooseNoteColor(); 4 -> chooseTypeface(); 5 -> chooseStoragePath(); 6 -> configureSecurity() }
+            when(i) { 0 -> chooseAppLanguage(); 1 -> chooseAppTheme(); 2 -> chooseTextSize(); 3 -> chooseNoteColor(); 4 -> chooseTypeface(); 5 -> chooseStoragePath(); 6 -> configureSecurity(); 7 -> chooseFirstDayOfWeek() }
         }.setNegativeButton("بستن", null).show()
     }
+    private fun chooseFirstDayOfWeek() {
+        val values = intArrayOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
+        val labels = arrayOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+        val current = settingsPrefs().getInt("firstDayOfWeek", Calendar.SATURDAY)
+        AlertDialog.Builder(this).setTitle("روز اول هفته").setSingleChoiceItems(labels, values.indexOf(current).coerceAtLeast(0)) { d, i ->
+            settingsPrefs().edit().putInt("firstDayOfWeek", values[i]).apply()
+            d.dismiss()
+            renderAlarms()
+        }.setNegativeButton("انصراف", null).show()
+    }
+    private fun squareToggleBackground(selected: Boolean): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply { cornerRadius = 7f; setColor(if (selected) 0xFF43A047.toInt() else 0xFFEAF4EA.toInt()); setStroke(1, 0xFF43A047.toInt()) }
+
+    private fun recorderCircle(kind: String, action: () -> Unit): View = object : View(this) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init { isClickable = true; contentDescription = if (kind == "sound") "پخش صدای ضبط‌شده" else "حذف صدای ضبط‌شده"; setOnClickListener { action() } }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val cx=width/2f; val cy=height/2f; val r=minOf(width,height)*.43f
+            paint.style=android.graphics.Paint.Style.FILL; paint.color=0xFF17324D.toInt(); canvas.drawCircle(cx,cy,r,paint)
+            paint.style=android.graphics.Paint.Style.STROKE; paint.strokeWidth=2f; paint.color=0xFF6FA8C8.toInt(); canvas.drawCircle(cx,cy,r-1f,paint)
+            paint.color=android.graphics.Color.WHITE; paint.strokeWidth=3f; paint.strokeCap=android.graphics.Paint.Cap.ROUND
+            if(kind=="sound") {
+                paint.style=android.graphics.Paint.Style.FILL
+                val path=android.graphics.Path().apply { moveTo(cx-r*.48f,cy-r*.18f); lineTo(cx-r*.2f,cy-r*.18f); lineTo(cx+r*.18f,cy-r*.43f); lineTo(cx+r*.18f,cy+r*.43f); lineTo(cx-r*.2f,cy+r*.18f); lineTo(cx-r*.48f,cy+r*.18f); close() }
+                canvas.drawPath(path,paint)
+                paint.style=android.graphics.Paint.Style.STROKE
+                canvas.drawArc(cx-r*.05f,cy-r*.34f,cx+r*.62f,cy+r*.34f,-55f,110f,false,paint)
+                canvas.drawArc(cx-r*.12f,cy-r*.48f,cx+r*.9f,cy+r*.48f,-55f,110f,false,paint)
+            } else {
+                val left=cx-r*.35f; val right=cx+r*.35f; val top=cy-r*.22f; val bottom=cy+r*.38f
+                canvas.drawLine(cx-r*.48f,top,cx+r*.48f,top,paint); canvas.drawLine(cx-r*.22f,top-r*.16f,cx+r*.22f,top-r*.16f,paint)
+                canvas.drawLine(left,top,left+r*.08f,bottom,paint); canvas.drawLine(right,top,right-r*.08f,bottom,paint)
+                canvas.drawLine(left+r*.08f,bottom,right-r*.08f,bottom,paint)
+                canvas.drawLine(cx-r*.14f,top+r*.1f,cx-r*.14f,bottom-r*.08f,paint); canvas.drawLine(cx+r*.14f,top+r*.1f,cx+r*.14f,bottom-r*.08f,paint)
+            }
+        }
+    }.apply { layoutParams = LinearLayout.LayoutParams(52,52) }
     private fun chooseAppLanguage() {
         val labels=arrayOf("فارسی","English","Deutsch","العربية","Türkçe","Русский","Français","Español","中文","हिन्दी")
         val codes=arrayOf("fa","en","de","ar","tr","ru","fr","es","zh","hi")
