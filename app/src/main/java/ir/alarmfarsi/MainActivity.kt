@@ -83,8 +83,8 @@ class MainActivity : Activity() {
     private var voiceRecorder: android.media.MediaRecorder? = null
     private var activeRecordButton: Button? = null
     private var activeRecordSection: String = ""
-    private var alarmVoicePlayButton: Button? = null
-    private var alarmVoiceDeleteButton: Button? = null
+    private var alarmVoicePlayButton: View? = null
+    private var alarmVoiceDeleteButton: View? = null
     private var birthdayPlaybackButton: Button? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
