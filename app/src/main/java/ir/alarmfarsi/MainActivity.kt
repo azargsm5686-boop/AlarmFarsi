@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var minuteInput: EditText
     private lateinit var note: EditText
     private lateinit var repeat: Spinner
+    private lateinit var monthDayPicker: NumberPicker
     private val dayChecks = mutableListOf<CheckBox>()
     private var selectedSoundUri: String = ""
     private var recordBlink: android.animation.ObjectAnimator? = null
@@ -197,7 +198,7 @@ alarmPanel.addView(TextView(this).apply {
         daysRow.visibility = View.GONE
         alarmPanel.addView(daysRow, matchWidth())
         val monthDayTitle = TextView(this).apply { text = "روز ماه برای تکرار:"; textSize = 15f; visibility = View.GONE }
-        val monthDayPicker = NumberPicker(this).apply { minValue = 1; maxValue = 31; value = 1; wrapSelectorWheel = false; visibility = View.GONE }
+        monthDayPicker = NumberPicker(this).apply { minValue = 1; maxValue = 31; value = 1; wrapSelectorWheel = false; visibility = View.GONE }
         alarmPanel.addView(monthDayTitle, matchWidth())
         alarmPanel.addView(monthDayPicker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         repeat.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
