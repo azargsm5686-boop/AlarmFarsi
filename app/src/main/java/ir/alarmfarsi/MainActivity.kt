@@ -905,7 +905,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val cardScroller = android.widget.HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
                 clipToPadding = false
-                addView(card, android.widget.HorizontalScrollView.LayoutParams(
+                addView(card, ViewGroup.LayoutParams(
                     cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
             }
