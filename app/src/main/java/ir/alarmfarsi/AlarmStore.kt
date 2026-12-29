@@ -17,7 +17,8 @@ data class AlarmItem(
     var note: String,
     var at: Long,
     val days: List<Int> = emptyList(),
-    val soundUri: String = ""
+    val soundUri: String = "",
+    val months: List<Int> = (1..12).toList()
 )
 
 object AlarmStore {
@@ -37,7 +38,8 @@ object AlarmStore {
                     o.optString("repeat", "once"), o.optString("note", ""),
                     o.getLong("at"),
                     (o.optJSONArray("days")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()),
-                    o.optString("soundUri", "")
+                    o.optString("soundUri", ""),
+                    (o.optJSONArray("months")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: (1..12).toList())
                 ))
             }
             result
@@ -50,7 +52,7 @@ object AlarmStore {
             array.put(JSONObject().apply {
                 put("id", item.id); put("hour", item.hour); put("minute", item.minute)
                 put("repeat", item.repeat); put("note", item.note); put("at", item.at)
-                put("days", JSONArray(item.days)); put("soundUri", item.soundUri)
+                put("days", JSONArray(item.days)); put("soundUri", item.soundUri); put("months", JSONArray(item.months))
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -91,12 +93,17 @@ object AlarmStore {
             }
             "monthly" -> {
                 val wantedDay = item.days.firstOrNull() ?: next.get(Calendar.DAY_OF_MONTH)
-                do {
+                val allowedMonths = item.months.ifEmpty { (1..12).toList() }.toSet()
+                next.add(Calendar.DAY_OF_YEAR, 1)
+                next.set(Calendar.DAY_OF_MONTH, 1)
+                var attempts = 0
+                while ((next.get(Calendar.MONTH) + 1) !in allowedMonths || wantedDay > next.getActualMaximum(Calendar.DAY_OF_MONTH) || next.timeInMillis <= from) {
                     next.add(Calendar.MONTH, 1)
                     next.set(Calendar.DAY_OF_MONTH, 1)
-                    while (wantedDay > next.getActualMaximum(Calendar.DAY_OF_MONTH)) next.add(Calendar.MONTH, 1)
-                    next.set(Calendar.DAY_OF_MONTH, wantedDay)
-                } while (next.timeInMillis <= from)
+                    attempts++
+                    if (attempts > 48) break
+                }
+                next.set(Calendar.DAY_OF_MONTH, wantedDay)
             }
             else -> {
                 do {
