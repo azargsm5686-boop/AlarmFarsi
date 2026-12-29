@@ -886,7 +886,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 maxLines = 1
             }
             details.addView(noteText)
-            // Preserve the original horizontal card proportions; expand only when the one-line note needs more room.
+            // Match the registered-alarm card width to the full-width creator website box.
             card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
             actions.addView(alarmCircle(true) { editAlarm(item) })
@@ -895,10 +895,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
             })
             card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val baseCardWidth = (resources.displayMetrics.widthPixels * 0.5f).toInt().coerceAtLeast(220)
-            val noteRequiredWidth = kotlin.math.ceil(noteText.paint.measureText(item.note)).toInt() + 56 + 40
-            val cardWidth = maxOf(baseCardWidth, noteRequiredWidth).coerceAtMost(resources.displayMetrics.widthPixels)
-            alarmList.addView(card, LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
+            alarmList.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
