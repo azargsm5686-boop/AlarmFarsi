@@ -848,8 +848,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             .sortedWith(compareBy<AlarmItem> { if (it.at > now) 0 else 1 }.thenBy { if (it.at > now) it.at else -it.at })
         if (items.isEmpty()) { alarmList.addView(TextView(this).apply { text = "هنوز آلارمی ثبت نشده است" }); return }
         items.forEach { item ->
-            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(10, 10, 10, 10)
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF4F8FA.toInt()); cornerRadius = 16f; setStroke(1, 0xFFB7CBD8.toInt()) } }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 5, 8, 5)
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF4F8FA.toInt()); cornerRadius = 16f; setStroke(2, 0xFF9FB8C8.toInt()) } }
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             val date = Calendar.getInstance().apply { timeInMillis = item.at }
             val j = gregorianToJalali(date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH))
@@ -881,19 +881,19 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 textSize = 17f
                 setTextColor(android.graphics.Color.RED)
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(0, 6, 0, 2)
+                setPadding(0, 2, 0, 0)
                 setSingleLine(true)
                 maxLines = 1
             }
             details.addView(noteText)
-            // Keep the normal card as wide as the creator website box, and grow it for longer notes.
-            val screenWidth = resources.displayMetrics.widthPixels
-            val baseCardWidth = screenWidth
+            // Match other full-width boxes; expand only when a one-line note needs more room.
+            val baseCardWidth = alarmList.width.takeIf { it > 0 }
+                ?: resources.displayMetrics.widthPixels
             val noteRequiredWidth = kotlin.math.ceil(noteText.paint.measureText(item.note)).toInt() +
-                56 + 40 + 24
+                56 + 40 + 32
             val cardWidth = maxOf(baseCardWidth, noteRequiredWidth)
             card.addView(details, LinearLayout.LayoutParams(
-                cardWidth - 56 - 40, ViewGroup.LayoutParams.WRAP_CONTENT
+                cardWidth - 56 - 32, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
             val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
             actions.addView(alarmCircle(true) { editAlarm(item) })
@@ -902,7 +902,16 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
             })
             card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
-            alarmList.addView(card, LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val cardScroller = android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                addView(card, android.widget.HorizontalScrollView.LayoutParams(
+                    cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+            }
+            alarmList.addView(cardScroller, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
