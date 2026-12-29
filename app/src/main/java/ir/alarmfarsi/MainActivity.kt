@@ -80,6 +80,8 @@ class MainActivity : Activity() {
     private lateinit var birthdaySoundLabel: TextView
     private lateinit var friendsPanel: LinearLayout
     private lateinit var tripsPanel: LinearLayout
+    private lateinit var calculatorPanel: LinearLayout
+    private lateinit var financePanel: LinearLayout
     private var voiceRecorder: android.media.MediaRecorder? = null
     private var activeRecordButton: Button? = null
     private var activeRecordSection: String = ""
@@ -397,6 +399,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         fourthRow.addView(homeCard("دوستان", "friends") { showSection(friendsPanel) }, LinearWeight())
         fourthRow.addView(homeCard("سفر", "travel") { showSection(tripsPanel) }, LinearWeight())
         dashboard.addView(fourthRow, matchWidth())
+        val fifthRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fifthRow.addView(homeCard("ماشین‌حساب", "timer") { showSection(calculatorPanel) }, LinearWeight())
+        fifthRow.addView(homeCard("یادداشت مالی", "cheque") { showSection(financePanel) }, LinearWeight())
+        dashboard.addView(fifthRow, matchWidth())
         dashboard.addView(TextView(this).apply { text = "سازنده: فروشگاه رحیمی تبریز"; textSize = 14f; gravity = Gravity.CENTER; setPadding(0, 14, 0, 2) }, matchWidth())
         dashboard.addView(Button(this).apply {
             text = "www.tabvar.blogfa.com"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
@@ -410,7 +416,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         sportPanel = buildSportPanel()
         friendsPanel = buildFriendsPanel()
         tripsPanel = buildTripsPanel()
-        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel, birthdayPanel, sportPanel, friendsPanel, tripsPanel)
+        calculatorPanel = buildCalculatorPanel()
+        financePanel = buildFinancePanel()
+        sectionPanels = listOf(alarmPanel, chequePanel, watchPanel, timerPanel, aboutPanel, birthdayPanel, sportPanel, friendsPanel, tripsPanel, calculatorPanel, financePanel)
         decorateSection(alarmPanel, "آلارم", "alarm")
         decorateSection(chequePanel, "یادآوری چک", "cheque")
         decorateSection(watchPanel, "کرنومتر", "stopwatch")
@@ -420,11 +428,78 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         decorateSection(sportPanel, "برنامه ورزشی", "sport")
         decorateSection(friendsPanel, "دوستان", "friends")
         decorateSection(tripsPanel, "سفر", "travel")
+        decorateSection(calculatorPanel, "ماشین‌حساب", "timer")
+        decorateSection(financePanel, "یادداشت مالی", "cheque")
         sectionPanels.forEach { content.addView(it, matchWidth()); it.visibility = View.GONE }
         mainScroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
         setContentView(mainScroll)
     }
 
+
+    private fun buildCalculatorPanel(): LinearLayout {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 8, 8, 8) }
+        val first = EditText(this).apply { hint = "عدد اول"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED }
+        val second = EditText(this).apply { hint = "عدد دوم"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED }
+        val op = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("جمع +", "تفریق −", "ضرب ×", "تقسیم ÷")) }
+        val result = TextView(this).apply { text = "نتیجه: —"; textSize = 22f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 18) }
+        panel.addView(first, matchWidth()); panel.addView(op, matchWidth()); panel.addView(second, matchWidth())
+        panel.addView(Button(this).apply { text = "محاسبه"; setOnClickListener {
+            val a = first.text.toString().toDoubleOrNull(); val b = second.text.toString().toDoubleOrNull()
+            if (a == null || b == null) { result.text = "دو عدد معتبر وارد کن"; return@setOnClickListener }
+            if (op.selectedItemPosition == 3 && b == 0.0) { result.text = "تقسیم بر صفر ممکن نیست"; return@setOnClickListener }
+            val value = when(op.selectedItemPosition) { 0 -> a+b; 1 -> a-b; 2 -> a*b; else -> a/b }
+            result.text = "نتیجه: " + if (value.isFinite()) value.toString().removeSuffix(".0") else "نامعتبر"
+        } }, matchWidth())
+        panel.addView(result, matchWidth())
+        return panel
+    }
+
+    private fun buildFinancePanel(): LinearLayout {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 8, 8, 8) }
+        val categories = listOf("درآمد", "هزینه", "پس‌انداز", "بدهی", "طلب", "سایر موارد")
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun refresh() {
+            list.removeAllViews()
+            val records = try { JSONArray(settingsPrefs().getString("financeNotes", "[]")) } catch (_: Exception) { JSONArray() }
+            for (i in records.length()-1 downTo 0) {
+                val item = records.optJSONObject(i) ?: continue
+                list.addView(TextView(this).apply {
+                    text = item.optString("category") + " · " + item.optString("amount") + "\n" + item.optString("note")
+                    textSize = 15f; setPadding(10, 10, 10, 10); setOnLongClickListener {
+                        AlertDialog.Builder(this@MainActivity).setTitle("حذف یادداشت مالی").setMessage("این مورد حذف شود؟")
+                            .setNegativeButton("انصراف", null).setPositiveButton("حذف") { _, _ ->
+                                val updated = JSONArray()
+                                for (j in 0 until records.length()) if (j != i) updated.put(records.getJSONObject(j))
+                                settingsPrefs().edit().putString("financeNotes", updated.toString()).apply(); refresh()
+                            }.show(); true
+                    }
+                }, matchWidth())
+            }
+            if (records.length() == 0) list.addView(TextView(this@MainActivity).apply { text = "هنوز یادداشت مالی ثبت نشده است"; setPadding(8, 12, 8, 12) })
+        }
+        categories.forEach { category ->
+            panel.addView(Button(this).apply {
+                text = "ثبت $category"
+                setOnClickListener {
+                    val form = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 4, 12, 4) }
+                    val amount = EditText(this@MainActivity).apply { hint = "مبلغ (اختیاری)"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL }
+                    val memo = EditText(this@MainActivity).apply { hint = "شرح یادداشت"; minLines = 2; gravity = Gravity.TOP or Gravity.RIGHT }
+                    form.addView(amount, matchWidth()); form.addView(memo, matchWidth())
+                    AlertDialog.Builder(this@MainActivity).setTitle(category).setView(form).setNegativeButton("لغو", null)
+                        .setPositiveButton("ذخیره") { _, _ ->
+                            if (amount.text.isBlank() && memo.text.isBlank()) return@setPositiveButton
+                            val records = try { JSONArray(settingsPrefs().getString("financeNotes", "[]")) } catch (_: Exception) { JSONArray() }
+                            records.put(JSONObject().put("category", category).put("amount", amount.text.toString().trim()).put("note", memo.text.toString().trim()).put("created", System.currentTimeMillis()))
+                            settingsPrefs().edit().putString("financeNotes", records.toString()).apply(); refresh()
+                        }.show()
+                }
+            }, matchWidth())
+        }
+        panel.addView(TextView(this).apply { text = "یادداشت‌های ثبت‌شده (برای حذف، مورد را چند لحظه لمس کن)"; textSize = 14f; setPadding(4, 14, 4, 8) }, matchWidth())
+        panel.addView(list, matchWidth())
+        refresh()
+        return panel
+    }
 
     private fun buildBirthdayPanel(): LinearLayout {
         val p=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -911,10 +986,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 setPadding(0, 2, 0, 0)
                 setSingleLine(true)
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                if (item.note.isNotBlank()) { isClickable = true; setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("یادداشت آلارم").setMessage(item.note).setPositiveButton("بستن", null).show() } }
             }
             details.addView(noteText)
-            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
             actions.addView(alarmCircle(true) { editAlarm(item) })
             actions.addView(alarmCircle(false) {
                 AlarmStore.cancel(this@MainActivity, item.id)
@@ -923,7 +999,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 AlarmStore.save(this@MainActivity, all)
                 renderAlarms()
             })
-            card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
+            card.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.TOP })
+            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             alarmList.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
