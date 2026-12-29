@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var repeat: Spinner
     private val dayChecks = mutableListOf<CheckBox>()
     private var selectedSoundUri: String = ""
+    private var recordBlink: android.animation.ObjectAnimator? = null
     private lateinit var soundLabel: TextView
     private lateinit var alarmList: LinearLayout
     private lateinit var chequeRemindersList: LinearLayout
@@ -153,10 +154,10 @@ alarmPanel.addView(TextView(this).apply {
         noteFrame.addView(alarmRecordCircle, android.widget.FrameLayout.LayoutParams(52,52,Gravity.TOP or Gravity.END).apply { setMargins(0,6,6,0) })
         noteBox.addView(noteFrame, matchWidth())
         val alarmVoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; visibility = View.GONE }
-        val alarmVoicePlay = Button(this).apply { text = "صدا"; textSize = 13f
+        val alarmVoicePlay = Button(this).apply { text = "◖))"; textSize = 19f; contentDescription = "پخش صدای ضبط‌شده"; layoutParams = LinearLayout.LayoutParams(52,52); background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF17324D.toInt()) }; setTextColor(android.graphics.Color.WHITE)
             setOnClickListener { val p=settingsPrefs().getString("recorded_آلارم","") ?: ""; if(File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
         }
-        val alarmVoiceDelete = Button(this).apply { text = "حذف"; textSize = 13f
+        val alarmVoiceDelete = Button(this).apply { text = "▤"; textSize = 21f; contentDescription = "حذف صدای ضبط‌شده"; layoutParams = LinearLayout.LayoutParams(52,52); background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF17324D.toInt()) }; setTextColor(android.graphics.Color.WHITE)
             setOnClickListener {
                 val path=settingsPrefs().getString("recorded_آلارم","") ?: ""
                 if(path.isNotBlank()) File(path).delete()
@@ -168,8 +169,8 @@ alarmPanel.addView(TextView(this).apply {
         }
         alarmVoicePlayButton = alarmVoicePlay
         alarmVoiceDeleteButton = alarmVoiceDelete
-        alarmVoiceRow.addView(alarmVoicePlay, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        alarmVoiceRow.addView(alarmVoiceDelete, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        alarmVoiceRow.addView(alarmVoicePlay, LinearLayout.LayoutParams(52, 52).apply { setMargins(4,4,4,4) })
+        alarmVoiceRow.addView(alarmVoiceDelete, LinearLayout.LayoutParams(52, 52).apply { setMargins(4,4,4,4) })
         val existingAlarmVoice=settingsPrefs().getString("recorded_آلارم","") ?: ""
         if(existingAlarmVoice.isNotBlank() && File(existingAlarmVoice).exists()) alarmVoiceRow.visibility=View.VISIBLE
         noteBox.addView(alarmVoiceRow, matchWidth())
@@ -542,7 +543,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     };if(list.childCount==0)list.addView(TextView(this).apply{text="سفری ثبت نشده است"})}
     private fun recordButton(section:String)=Button(this).apply{text="● ضبط صدا";setTextColor(0xFFFFFFFF.toInt());setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD32F2F.toInt()));setOnClickListener{toggleVoiceRecording(section,this)}}
     private fun toggleVoiceRecording(section:String,button:Button){
-        if(voiceRecorder!=null){try{voiceRecorder?.stop()}catch(_:Exception){};voiceRecorder?.release();voiceRecorder=null;activeRecordButton?.text=if(activeRecordSection=="آلارم") "●" else "● ضبط صدا";activeRecordButton=null
+        if(voiceRecorder!=null){try{voiceRecorder?.stop()}catch(_:Exception){};voiceRecorder?.release();voiceRecorder=null;recordBlink?.cancel();recordBlink=null;activeRecordButton?.animate()?.cancel();activeRecordButton?.alpha=1f;activeRecordButton?.text="●";activeRecordButton=null
             val path=settingsPrefs().getString("recorded_${activeRecordSection}","")?: ""
             if(File(path).exists()){
                 if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد";alarmVoicePlayButton?.parent?.let{(it as? View)?.visibility=View.VISIBLE}}
@@ -552,7 +553,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),813);Toast.makeText(this,"اجازه میکروفون را بده و دوباره ضبط را بزن.",Toast.LENGTH_LONG).show();return}
         try{val dir=File(sharedDataRoot(),section).apply{mkdirs()};val file=File(dir,"ضبط_${System.currentTimeMillis()}.m4a")
             voiceRecorder=android.media.MediaRecorder().apply{setAudioSource(android.media.MediaRecorder.AudioSource.MIC);setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);setAudioSamplingRate(44100);setAudioEncodingBitRate(192000);setAudioChannels(1);setOutputFile(file.absolutePath);prepare();start()}
-            activeRecordSection=section;activeRecordButton=button;button.text="■ توقف و ذخیره";settingsPrefs().edit().putString("recorded_${section}",file.absolutePath).apply()
+            activeRecordSection=section;activeRecordButton=button;button.text="●";recordBlink=android.animation.ObjectAnimator.ofFloat(button,"alpha",1f,0.2f).apply{duration=450;repeatMode=android.animation.ValueAnimator.REVERSE;repeatCount=android.animation.ValueAnimator.INFINITE;start()};settingsPrefs().edit().putString("recorded_${section}",file.absolutePath).apply()
         }catch(e:Exception){voiceRecorder?.release();voiceRecorder=null;Toast.makeText(this,"ضبط صدا آغاز نشد.",Toast.LENGTH_LONG).show()}
     }
 
@@ -708,6 +709,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         if (hour == null || hour !in 0..23 || minute == null || minute !in 0..59) {
             Toast.makeText(this, "ساعت یا دقیقه معتبر نیست.", Toast.LENGTH_SHORT).show()
             return
+        }
+        if (repeat.selectedItemPosition == 2) {
+            val wanted = monthDayPicker.value
+            at.set(Calendar.DAY_OF_MONTH, 1)
+            while (wanted > at.getActualMaximum(Calendar.DAY_OF_MONTH)) at.add(Calendar.MONTH, 1)
+            at.set(Calendar.DAY_OF_MONTH, wanted)
         }
         at.set(Calendar.HOUR_OF_DAY, hour)
         at.set(Calendar.MINUTE, minute)
