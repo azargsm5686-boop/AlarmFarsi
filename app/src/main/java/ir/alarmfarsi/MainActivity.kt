@@ -38,7 +38,8 @@ class MainActivity : Activity() {
     private lateinit var minuteInput: EditText
     private lateinit var note: EditText
     private lateinit var repeat: Spinner
-    private lateinit var monthDayPicker: NumberPicker
+    private lateinit var monthDayInput: EditText
+    private val monthChecks = mutableListOf<CheckBox>()
     private val dayChecks = mutableListOf<CheckBox>()
     private var selectedSoundUri: String = ""
     private var recordBlink: android.animation.ObjectAnimator? = null
@@ -155,18 +156,18 @@ alarmPanel.addView(TextView(this).apply {
         noteFrame.addView(alarmRecordCircle, android.widget.FrameLayout.LayoutParams(52,52,Gravity.TOP or Gravity.END).apply { setMargins(0,6,6,0) })
         noteBox.addView(noteFrame, matchWidth())
         val alarmVoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; visibility = View.GONE }
-        val alarmVoicePlay = Button(this).apply { text = "◖))"; textSize = 19f; contentDescription = "پخش صدای ضبط‌شده"; layoutParams = LinearLayout.LayoutParams(52,52); background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF17324D.toInt()) }; setTextColor(android.graphics.Color.WHITE)
-            setOnClickListener { val p=settingsPrefs().getString("recorded_آلارم","") ?: ""; if(File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() } }
+        val alarmVoicePlay = recorderCircle("sound") {
+            val p=settingsPrefs().getString("recorded_آلارم","") ?: ""
+            if(File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } }
+            catch(_:Exception) { Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show() }
         }
-        val alarmVoiceDelete = Button(this).apply { text = "▤"; textSize = 21f; contentDescription = "حذف صدای ضبط‌شده"; layoutParams = LinearLayout.LayoutParams(52,52); background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF17324D.toInt()) }; setTextColor(android.graphics.Color.WHITE)
-            setOnClickListener {
-                val path=settingsPrefs().getString("recorded_آلارم","") ?: ""
-                if(path.isNotBlank()) File(path).delete()
-                settingsPrefs().edit().remove("recorded_آلارم").apply()
-                selectedSoundUri=""; soundLabel.text="آهنگ: صدای پیش‌فرض گوشی"
-                alarmVoiceRow.visibility=View.GONE
-                Toast.makeText(this@MainActivity,"صدای ضبط‌شده حذف شد.",Toast.LENGTH_SHORT).show()
-            }
+        val alarmVoiceDelete = recorderCircle("trash") {
+            val path=settingsPrefs().getString("recorded_آلارم","") ?: ""
+            if(path.isNotBlank()) File(path).delete()
+            settingsPrefs().edit().remove("recorded_آلارم").apply()
+            selectedSoundUri=""; soundLabel.text="آهنگ: صدای پیش‌فرض گوشی"
+            alarmVoiceRow.visibility=View.GONE
+            Toast.makeText(this@MainActivity,"صدای ضبط‌شده حذف شد.",Toast.LENGTH_SHORT).show()
         }
         alarmVoicePlayButton = alarmVoicePlay
         alarmVoiceDeleteButton = alarmVoiceDelete
@@ -197,9 +198,25 @@ alarmPanel.addView(TextView(this).apply {
         daysRow.visibility = View.GONE
         alarmPanel.addView(daysRow, matchWidth())
         val monthDayTitle = TextView(this).apply { text = "روز ماه برای تکرار:"; textSize = 15f; visibility = View.GONE }
-        monthDayPicker = NumberPicker(this).apply { minValue = 1; maxValue = 31; value = 1; wrapSelectorWheel = false; visibility = View.GONE }
+        val monthlyRow = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        monthDayInput = visibleTimeField("روز", "1").apply { filters = arrayOf(android.text.InputFilter.LengthFilter(2)); textSize = 22f }
+        monthlyRow.addView(monthDayInput, LinearLayout.LayoutParams(58, 58))
+        val monthGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        repeat(2) { rowIndex ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            repeat(6) { col ->
+                val month = rowIndex * 6 + col + 1
+                val cb = CheckBox(this).apply { text = month.toString(); isChecked = true; textSize = 13f; gravity = Gravity.CENTER; buttonDrawable = null; background = squareToggleBackground(true) }
+                cb.setOnCheckedChangeListener { button, checked -> button.background = squareToggleBackground(checked) }
+                monthChecks.add(cb)
+                row.addView(cb, LinearLayout.LayoutParams(38, 38).apply { setMargins(2, 3, 2, 3) })
+            }
+            monthGrid.addView(row)
+        }
+        monthlyRow.addView(monthGrid)
+        monthlyRow.visibility = View.GONE
         alarmPanel.addView(monthDayTitle, matchWidth())
-        alarmPanel.addView(monthDayPicker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        alarmPanel.addView(monthlyRow, matchWidth())
         repeat.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -207,7 +224,7 @@ alarmPanel.addView(TextView(this).apply {
                 daysTitle.visibility = visible
                 daysRow.visibility = visible
                 monthDayTitle.visibility = if (position == 2) View.VISIBLE else View.GONE
-                monthDayPicker.visibility = if (position == 2) View.VISIBLE else View.GONE
+                monthlyRow.visibility = if (position == 2) View.VISIBLE else View.GONE
             }
         }
         soundLabel = TextView(this).apply { text = "آهنگ: صدای پیش‌فرض گوشی"; textSize = 15f }
@@ -706,6 +723,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun addAlarm() {
         val now = Calendar.getInstance()
         val at = (selectedDate?.clone() as? Calendar) ?: Calendar.getInstance()
+        val wantedMonthDay = monthDayInput.text.toString().toIntOrNull() ?: 1
+        val chosenMonths = monthChecks.mapIndexedNotNull { i, cb -> if (cb.isChecked) i + 1 else null }
         val hour = hourInput.text.toString().toIntOrNull()
         val minute = minuteInput.text.toString().toIntOrNull()
         if (hour == null || hour !in 0..23 || minute == null || minute !in 0..59) {
@@ -713,10 +732,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             return
         }
         if (repeat.selectedItemPosition == 2) {
-            val wanted = monthDayPicker.value
+            if (wantedMonthDay !in 1..31 || chosenMonths.isEmpty()) { Toast.makeText(this, "روز معتبر و حداقل یک ماه را انتخاب کن.", Toast.LENGTH_SHORT).show(); return }
             at.set(Calendar.DAY_OF_MONTH, 1)
-            while (wanted > at.getActualMaximum(Calendar.DAY_OF_MONTH)) at.add(Calendar.MONTH, 1)
-            at.set(Calendar.DAY_OF_MONTH, wanted)
+            var attempts = 0
+            while ((at.get(Calendar.MONTH) + 1) !in chosenMonths || wantedMonthDay > at.getActualMaximum(Calendar.DAY_OF_MONTH)) { at.add(Calendar.MONTH, 1); attempts++; if (attempts > 24) break }
+            at.set(Calendar.DAY_OF_MONTH, wantedMonthDay)
         }
         at.set(Calendar.HOUR_OF_DAY, hour)
         at.set(Calendar.MINUTE, minute)
@@ -728,12 +748,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 return
             }
             if (repeat.selectedItemPosition == 2) {
-                val wanted = monthDayPicker.value
-                do {
-                    at.add(Calendar.MONTH, 1)
-                    at.set(Calendar.DAY_OF_MONTH, 1)
-                } while (wanted > at.getActualMaximum(Calendar.DAY_OF_MONTH))
-                at.set(Calendar.DAY_OF_MONTH, wanted)
+                at.add(Calendar.MONTH, 1); at.set(Calendar.DAY_OF_MONTH, 1)
+                var attempts = 0
+                while ((at.get(Calendar.MONTH) + 1) !in chosenMonths || wantedMonthDay > at.getActualMaximum(Calendar.DAY_OF_MONTH)) { at.add(Calendar.MONTH, 1); attempts++; if (attempts > 24) break }
+                at.set(Calendar.DAY_OF_MONTH, wantedMonthDay)
             } else at.add(Calendar.DAY_OF_YEAR, 1)
         }
 
@@ -754,7 +772,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         val items = AlarmStore.load(this)
         val id = (items.maxOfOrNull { it.id } ?: 0) + 1
-        val item = AlarmItem(id, hour, minute, mode, note.text.toString().trim(), at.timeInMillis, chosenDays, selectedSoundUri)
+        val item = AlarmItem(id, hour, minute, mode, note.text.toString().trim(), at.timeInMillis, chosenDays, selectedSoundUri, if (mode == "monthly") chosenMonths else (1..12).toList())
         items.add(item)
         AlarmStore.save(this, items)
         AlarmStore.schedule(this, item)
@@ -763,6 +781,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         selectedSoundUri = ""
         soundLabel.text = "آهنگ: صدای پیش‌فرض گوشی"
         dayChecks.forEach { it.isChecked = true }
+        monthChecks.forEach { it.isChecked = true }
+        monthDayInput.setText("1")
         selectedDate = null
         selectedDateLabel.text = "تاریخ انتخاب نشده؛ آلارم برای نزدیک‌ترین نوبت تنظیم می‌شود."
         Toast.makeText(this, "آلارم ثبت شد", Toast.LENGTH_SHORT).show()
