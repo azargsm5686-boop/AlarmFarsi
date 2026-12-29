@@ -684,9 +684,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                     return@setPositiveButton
                 }
                 selectedDate = chosen
-                selectedDateLabel.text = "تاریخ انتخابی: %04d/%02d/%02d شمسی  ·  %04d/%02d/%02d میلادی".format(
+                selectedDateLabel.text = "%04d/%02d/%02d\\n%04d/%02d/%02d".format(
                     year.value, month.value, day.value, g[0], g[1], g[2]
                 )
+                selectedDateLabel.textSize = 17f
+                selectedDateLabel.setTypeface(null, android.graphics.Typeface.BOLD)
             }
             .show()
     }
@@ -725,7 +727,14 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 Toast.makeText(this, "تاریخ و ساعت انتخابی باید در آینده باشد.", Toast.LENGTH_LONG).show()
                 return
             }
-            at.add(Calendar.DAY_OF_YEAR, 1)
+            if (repeat.selectedItemPosition == 2) {
+                val wanted = monthDayPicker.value
+                do {
+                    at.add(Calendar.MONTH, 1)
+                    at.set(Calendar.DAY_OF_MONTH, 1)
+                } while (wanted > at.getActualMaximum(Calendar.DAY_OF_MONTH))
+                at.set(Calendar.DAY_OF_MONTH, wanted)
+            } else at.add(Calendar.DAY_OF_YEAR, 1)
         }
 
         val mode = when (repeat.selectedItemPosition) {
