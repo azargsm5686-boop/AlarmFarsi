@@ -753,57 +753,106 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         renderAlarms()
     }
 
+    private fun alarmCircle(isGear: Boolean, action: () -> Unit): View {
+        return object : View(this) {
+            private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            init { isClickable = true; contentDescription = if (isGear) "ویرایش آلارم" else "حذف آلارم"; setOnClickListener { action() } }
+            override fun onDraw(c: android.graphics.Canvas) {
+                val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) * .43f
+                p.style = android.graphics.Paint.Style.FILL; p.color = 0xFF17324D.toInt(); c.drawCircle(cx, cy, r, p)
+                p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; p.color = 0xFF6FA8C8.toInt(); c.drawCircle(cx, cy, r - 1f, p)
+                p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 3.2f; p.strokeCap = android.graphics.Paint.Cap.ROUND; p.color = android.graphics.Color.WHITE
+                if (isGear) {
+                    for (i in 0 until 8) { c.save(); c.rotate(i * 45f, cx, cy); c.drawLine(cx, cy-r*.62f, cx, cy-r*.28f, p); c.restore() }
+                    p.style = android.graphics.Paint.Style.FILL; c.drawCircle(cx, cy, r*.34f, p)
+                    p.color = 0xFF17324D.toInt(); c.drawCircle(cx, cy, r*.14f, p)
+                } else {
+                    val left = cx-r*.35f; val right = cx+r*.35f; val top=cy-r*.22f; val bottom=cy+r*.38f
+                    c.drawLine(cx-r*.48f, top, cx+r*.48f, top, p); c.drawLine(cx-r*.22f, top-r*.16f, cx+r*.22f, top-r*.16f, p)
+                    c.drawLine(left, top, left+r*.08f, bottom, p); c.drawLine(right, top, right-r*.08f, bottom, p)
+                    c.drawLine(left+r*.08f, bottom, right-r*.08f, bottom, p)
+                    c.drawLine(cx-r*.14f, top+r*.1f, cx-r*.14f, bottom-r*.08f, p); c.drawLine(cx+r*.14f, top+r*.1f, cx+r*.14f, bottom-r*.08f, p)
+                }
+            }
+        }.apply { layoutParams = LinearLayout.LayoutParams(52, 52) }
+    }
+
+    private fun editAlarm(item: AlarmItem) {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 8, 18, 4) }
+        val hour = EditText(this).apply { hint = "ساعت"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; setText("%02d".format(item.hour)) }
+        val minute = EditText(this).apply { hint = "دقیقه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; setText("%02d".format(item.minute)) }
+        val memo = EditText(this).apply { hint = "یادداشت آلارم"; minLines = 2; setText(item.note) }
+        panel.addView(hour); panel.addView(minute); panel.addView(memo)
+        AlertDialog.Builder(this).setTitle("ویرایش آلارم").setView(panel).setNegativeButton("انصراف", null)
+            .setPositiveButton("ذخیره") { _, _ ->
+                val h = hour.text.toString().toIntOrNull(); val m = minute.text.toString().toIntOrNull()
+                if (h == null || h !in 0..23 || m == null || m !in 0..59) {
+                    Toast.makeText(this, "ساعت یا دقیقه معتبر نیست.", Toast.LENGTH_SHORT).show(); return@setPositiveButton
+                }
+                AlarmStore.cancel(this, item.id)
+                item.at = Calendar.getInstance().apply { timeInMillis = item.at; set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                if (item.at <= System.currentTimeMillis()) {
+                    if (item.repeat == "monthly") {
+                        val day = item.days.firstOrNull() ?: 1
+                        val c = Calendar.getInstance(); c.add(Calendar.MONTH, 1); c.set(Calendar.DAY_OF_MONTH, minOf(day, c.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                        c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); item.at = c.timeInMillis
+                    } else item.at += 24L * 60L * 60L * 1000L
+                }
+                item.note = memo.text.toString().trim()
+                val all = AlarmStore.load(this); val idx = all.indexOfFirst { it.id == item.id }
+                if (idx >= 0) all[idx] = item
+                AlarmStore.save(this, all); AlarmStore.schedule(this, item); renderAlarms()
+            }.show()
+    }
+
     private fun renderAlarms() {
         alarmList.removeAllViews()
         val now = System.currentTimeMillis()
         val items = AlarmStore.load(this).filterNot { it.note.startsWith("BIRTHDAY#") }
             .sortedWith(compareBy<AlarmItem> { if (it.at > now) 0 else 1 }.thenBy { if (it.at > now) it.at else -it.at })
-        if (items.isEmpty()) {
-            alarmList.addView(TextView(this).apply { text = "هنوز آلارمی ثبت نشده است" })
-            return
-        }
+        if (items.isEmpty()) { alarmList.addView(TextView(this).apply { text = "هنوز آلارمی ثبت نشده است" }); return }
         items.forEach { item ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 8, 0, 8)
+            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(10, 10, 10, 10)
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF4F8FA.toInt()); cornerRadius = 16f; setStroke(1, 0xFFB7CBD8.toInt()) } }
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            val date = Calendar.getInstance().apply { timeInMillis = item.at }
+            val j = gregorianToJalali(date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH))
+            val mode = when (item.repeat) {
+                "weekdays" -> "هفتگی"
+                "monthly" -> "روز " + (item.days.firstOrNull() ?: 1) + " هر ماه"
+                else -> "یک‌باره"
             }
-            val label = TextView(this).apply {
-                val mode = when (item.repeat) {
-                    "daily" -> "روزانه"
-                    "weekly" -> "هفتگی"
-                    "weekdays" -> "روزهای انتخابی هفته: " + item.days.map { d -> listOf("","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه")[d] }.joinToString("، ")
-                    "monthly" -> "روز " + (item.days.firstOrNull() ?: 1) + " هر ماه"
-                    else -> "یک‌باره"
+            details.addView(TextView(this).apply { text = "%02d:%02d".format(item.hour,item.minute); textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD) })
+            details.addView(TextView(this).apply { text = "%04d/%02d/%02d".format(j[0],j[1],j[2]); textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD) })
+            details.addView(TextView(this).apply { text = "%04d/%02d/%02d".format(date.get(Calendar.YEAR),date.get(Calendar.MONTH)+1,date.get(Calendar.DAY_OF_MONTH)); textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD) })
+            details.addView(TextView(this).apply { text = mode; textSize = 14f })
+            if (item.repeat == "weekdays") {
+                val dayNames = listOf("ش","ی","د","س","چ","پ","ج")
+                val dayValues = listOf(Calendar.SATURDAY,Calendar.SUNDAY,Calendar.MONDAY,Calendar.TUESDAY,Calendar.WEDNESDAY,Calendar.THURSDAY,Calendar.FRIDAY)
+                val daysRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                dayNames.forEachIndexed { index, name ->
+                    val selected = dayValues[index] in item.days
+                    daysRow.addView(TextView(this@MainActivity).apply {
+                        text = if (selected) "✓\n$name" else "\n$name"; gravity = Gravity.CENTER; textSize = 12f
+                        setTextColor(if (selected) android.graphics.Color.WHITE else 0xFF388E3C.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 7f; setColor(if (selected) 0xFF43A047.toInt() else 0xFFEAF4EA.toInt()); setStroke(1,0xFF43A047.toInt()) }
+                    }, LinearLayout.LayoutParams(34, 38).apply { setMargins(2, 4, 2, 4) })
                 }
-                val date = Calendar.getInstance().apply { timeInMillis = item.at }
-                val j = gregorianToJalali(
-                    date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1,
-                    date.get(Calendar.DAY_OF_MONTH)
-                )
-                text = "%02d:%02d · %04d/%02d/%02d\\n%04d/%02d/%02d\\n%s\\n%s".format(
-                    item.hour, item.minute, j[0], j[1], j[2],
-                    date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH), mode, item.note
-                )
-                textSize = 16f
+                details.addView(daysRow)
             }
-            row.addView(label, LinearWeight(1f))
-            row.addView(Button(this).apply {
-                text = "حذف"
-                setOnClickListener {
-                    AlarmStore.cancel(this@MainActivity, item.id)
-                    val current = AlarmStore.load(this@MainActivity)
-                    current.removeAll { it.id == item.id }
-                    AlarmStore.save(this@MainActivity, current)
-                    renderAlarms()
-                }
+            details.addView(TextView(this).apply { text = item.note; textSize = 17f; setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0,6,0,2) })
+            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; }
+            actions.addView(alarmCircle(true) { editAlarm(item) })
+            actions.addView(alarmCircle(false) {
+                AlarmStore.cancel(this@MainActivity, item.id)
+                val all = AlarmStore.load(this@MainActivity); all.removeAll { it.id == item.id }; AlarmStore.save(this@MainActivity, all); renderAlarms()
             })
-            alarmList.addView(row, matchWidth())
-            alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+            card.addView(actions, LinearLayout.LayoutParams(56, ViewGroup.LayoutParams.WRAP_CONTENT))
+            alarmList.addView(card, matchWidth())
+            alarmList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
-
 
     private fun chooseChequeDate(onChosen: (Calendar, String) -> Unit) {
         val today = Calendar.getInstance()
