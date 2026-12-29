@@ -987,7 +987,27 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 setSingleLine(true)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                if (item.note.isNotBlank()) { isClickable = true; setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("یادداشت آلارم").setMessage(item.note).setPositiveButton("بستن", null).show() } }
+                if (item.note.isNotBlank()) {
+                    isClickable = true
+                    setOnClickListener {
+                        val fullNote = TextView(this@MainActivity).apply {
+                            text = item.note
+                            textSize = 32f
+                            gravity = Gravity.RIGHT
+                            setTextColor(0xFF202020.toInt())
+                            setPadding(24, 24, 24, 24)
+                            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_RTL
+                        }
+                        val noteScroll = ScrollView(this@MainActivity).apply {
+                            addView(fullNote)
+                        }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("یادداشت آلارم")
+                            .setView(noteScroll)
+                            .setPositiveButton("بستن", null)
+                            .show()
+                    }
+                }
             }
             details.addView(noteText)
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
