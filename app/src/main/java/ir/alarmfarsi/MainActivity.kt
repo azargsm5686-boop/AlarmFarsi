@@ -179,7 +179,7 @@ alarmPanel.addView(TextView(this).apply {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("فقط یک‌بار", "روزهای هفته")
+                listOf("فقط یک‌بار", "روزهای هفته", "روز مشخص ماه")
             )
         }
         alarmPanel.addView(repeat, matchWidth())
@@ -195,12 +195,18 @@ alarmPanel.addView(TextView(this).apply {
         }
         daysRow.visibility = View.GONE
         alarmPanel.addView(daysRow, matchWidth())
+        val monthDayTitle = TextView(this).apply { text = "روز ماه برای تکرار:"; textSize = 15f; visibility = View.GONE }
+        val monthDayPicker = NumberPicker(this).apply { minValue = 1; maxValue = 31; value = 1; wrapSelectorWheel = false; visibility = View.GONE }
+        alarmPanel.addView(monthDayTitle, matchWidth())
+        alarmPanel.addView(monthDayPicker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         repeat.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val visible = if (position == 1) View.VISIBLE else View.GONE
                 daysTitle.visibility = visible
                 daysRow.visibility = visible
+                monthDayTitle.visibility = if (position == 2) View.VISIBLE else View.GONE
+                monthDayPicker.visibility = if (position == 2) View.VISIBLE else View.GONE
             }
         }
         soundLabel = TextView(this).apply { text = "آهنگ: صدای پیش‌فرض گوشی"; textSize = 15f }
@@ -717,10 +723,15 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
         val mode = when (repeat.selectedItemPosition) {
             1 -> "weekdays"
+            2 -> "monthly"
             else -> "once"
         }
         val dayValues = listOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
-        val chosenDays = if (mode == "weekdays") dayChecks.mapIndexedNotNull { index, cb -> if (cb.isChecked) dayValues[index] else null } else emptyList()
+        val chosenDays = when (mode) {
+            "weekdays" -> dayChecks.mapIndexedNotNull { index, cb -> if (cb.isChecked) dayValues[index] else null }
+            "monthly" -> listOf(monthDayPicker.value)
+            else -> emptyList()
+        }
         if (mode == "weekdays" && chosenDays.isEmpty()) {
             Toast.makeText(this, "حداقل یک روز هفته را انتخاب کن.", Toast.LENGTH_LONG).show()
             return
@@ -744,7 +755,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
     private fun renderAlarms() {
         alarmList.removeAllViews()
-        val items = AlarmStore.load(this).filterNot { it.note.startsWith("BIRTHDAY#") }.sortedBy { it.at }
+        val now = System.currentTimeMillis()
+        val items = AlarmStore.load(this).filterNot { it.note.startsWith("BIRTHDAY#") }
+            .sortedWith(compareBy<AlarmItem> { if (it.at > now) 0 else 1 }.thenBy { if (it.at > now) it.at else -it.at })
         if (items.isEmpty()) {
             alarmList.addView(TextView(this).apply { text = "هنوز آلارمی ثبت نشده است" })
             return
@@ -759,7 +772,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val mode = when (item.repeat) {
                     "daily" -> "روزانه"
                     "weekly" -> "هفتگی"
-                    "weekdays" -> "روزهای انتخابی: " + item.days.map { d -> listOf("","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه")[d] }.joinToString("، ")
+                    "weekdays" -> "روزهای انتخابی هفته: " + item.days.map { d -> listOf("","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه")[d] }.joinToString("، ")
+                    "monthly" -> "روز " + (item.days.firstOrNull() ?: 1) + " هر ماه"
                     else -> "یک‌باره"
                 }
                 val date = Calendar.getInstance().apply { timeInMillis = item.at }
@@ -767,10 +781,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                     date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1,
                     date.get(Calendar.DAY_OF_MONTH)
                 )
-                text = "%02d:%02d · %04d/%02d/%02d شمسی · %s\\n%s".format(
-                    item.hour, item.minute, j[0], j[1], j[2], mode, item.note
+                text = "%02d:%02d · %04d/%02d/%02d\\n%04d/%02d/%02d\\n%s\\n%s".format(
+                    item.hour, item.minute, j[0], j[1], j[2],
+                    date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH), mode, item.note
                 )
-                textSize = 15f
+                textSize = 16f
             }
             row.addView(label, LinearWeight(1f))
             row.addView(Button(this).apply {
