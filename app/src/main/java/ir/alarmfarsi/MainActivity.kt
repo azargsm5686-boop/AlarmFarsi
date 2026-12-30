@@ -541,7 +541,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             }
         }
         refreshHistory()
-        fun showValue() { display.text = current }
+        fun showValue() { val digits=current.filter { it.isDigit() }; display.text=if(digits.length>9) digits.take(4)+"…"+digits.takeLast(4) else current; display.setTextColor(if(digits.length>9) 0xFFD00000.toInt() else 0xFF102A43.toInt()) }
         fun addDigit(d: String) {
             val raw = current.replace(",", "")
             if (fresh) { current = d; fresh = false }
@@ -560,7 +560,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val expression = if (operation.isBlank()) current else stored.toPlainString() + " " + operation + " " + right.toPlainString()
             records.put(JSONObject().put("expression", expression).put("result", resultText).put("annotation", "").put("created", System.currentTimeMillis()))
             settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply()
-            current = resultText.take(24); display.text = current; fresh = true; operation = ""
+            current = resultText.take(24); showValue(); fresh = true; operation = ""
             refreshHistory()
         }
         val advanced = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = true }
