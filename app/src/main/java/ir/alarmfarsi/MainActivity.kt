@@ -248,61 +248,122 @@ alarmPanel.addView(TextView(this).apply {
         alarmPanel.addView(Button(this).apply { text = "ثبت آلارم"; setOnClickListener { addAlarm() } }, matchWidth())
         
         val chequePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-chequeSection = sectionTitle("یادآوری چک‌ها")
+        chequeSection = sectionTitle("یادآوری چک‌ها")
         chequePanel.addView(chequeSection)
-        val chequeTitle = EditText(this).apply { hint = "عنوان چک یا توضیح"; textSize = 16f }
         val chequeBank = EditText(this).apply { hint = "نام بانک"; textSize = 16f }
-        val chequeAmount = EditText(this).apply { hint = "مبلغ چک"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 16f }
-        chequePanel.addView(chequeTitle, matchWidth())
         chequePanel.addView(chequeBank, matchWidth())
+        val savedBanksRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        fun refreshSavedBanks() {
+            savedBanksRow.removeAllViews()
+            val banks = try { JSONArray(settingsPrefs().getString("chequeBanks", "[]")) } catch (_: Exception) { JSONArray() }
+            for (i in 0 until banks.length()) {
+                val bankName = banks.optString(i).trim()
+                if (bankName.isNotBlank()) savedBanksRow.addView(TextView(this).apply {
+                    text = bankName; textSize = 13f; gravity = Gravity.CENTER; setPadding(12, 8, 12, 8); setTextColor(0xFF17324D.toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFEAF2F7.toInt()); cornerRadius = 9f; setStroke(1, 0xFF8DAFC2.toInt()) }
+                    setOnClickListener { chequeBank.setText(bankName); chequeBank.setSelection(chequeBank.text.length) }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(3, 4, 3, 4) })
+            }
+        }
+        refreshSavedBanks()
+        chequePanel.addView(savedBanksRow, matchWidth())
+
+        val chequeTitle = EditText(this).apply { hint = "توضیحات چک"; textSize = 16f; minLines = 2; maxLines = 4; gravity = Gravity.TOP or Gravity.RIGHT }
+        val chequeNoteFrame = android.widget.FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(android.graphics.Color.WHITE); cornerRadius = 10f; setStroke(1, 0xFFB7C9D4.toInt()) }
+        }
+        chequeTitle.setPadding(12, 12, 68, 12)
+        chequeNoteFrame.addView(chequeTitle, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val chequeRecordButton = Button(this).apply {
+            text = "●"; textSize = 24f; gravity = Gravity.CENTER; contentDescription = "ضبط صدای یادآوری چک"
+            setTextColor(0xFFFFFFFF.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFFD32F2F.toInt()); setStroke(2, 0xFF9B1C1C.toInt()) }
+            setOnClickListener { toggleVoiceRecording("یادآوری چک", this) }
+        }
+        chequeNoteFrame.addView(chequeRecordButton, android.widget.FrameLayout.LayoutParams(52, 52, Gravity.TOP or Gravity.END).apply { setMargins(0, 6, 6, 0) })
+        chequePanel.addView(chequeNoteFrame, matchWidth())
+
+        val chequeVoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; visibility = View.GONE }
+        chequeVoiceRow.addView(recorderCircle("sound") {
+            val p = settingsPrefs().getString("recorded_یادآوری چک", "") ?: ""
+            if (p.isNotBlank() && File(p).exists()) try { android.media.MediaPlayer().apply { setDataSource(p); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } } catch (_: Exception) { Toast.makeText(this@MainActivity, "پخش صدا ممکن نیست.", Toast.LENGTH_SHORT).show() }
+        }, LinearLayout.LayoutParams(52, 52).apply { setMargins(4, 4, 4, 4) })
+        chequeVoiceRow.addView(recorderCircle("trash") {
+            val p = settingsPrefs().getString("recorded_یادآوری چک", "") ?: ""
+            if (p.isNotBlank()) File(p).delete()
+            settingsPrefs().edit().remove("recorded_یادآوری چک").apply()
+            chequeVoiceRow.visibility = View.GONE
+        }, LinearLayout.LayoutParams(52, 52).apply { setMargins(4, 4, 4, 4) })
+        val existingChequeVoice = settingsPrefs().getString("recorded_یادآوری چک", "") ?: ""
+        if (existingChequeVoice.isNotBlank() && File(existingChequeVoice).exists()) chequeVoiceRow.visibility = View.VISIBLE
+        chequePanel.addView(chequeVoiceRow, matchWidth())
+
+        val chequeAmount = EditText(this).apply { hint = "مبلغ چک"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 16f }
+        chequeAmount.addTextChangedListener(object : android.text.TextWatcher {
+            private var changing = false
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(editable: android.text.Editable?) {
+                if (changing) return
+                val digits = editable?.toString()?.replace(",", "")?.filter { it.isDigit() } ?: return
+                val formatted = digits.reversed().chunked(3).joinToString(",").reversed()
+                if (formatted != editable.toString()) { changing = true; chequeAmount.setText(formatted); chequeAmount.setSelection(formatted.length); changing = false }
+            }
+        })
         chequePanel.addView(chequeAmount, matchWidth())
         val chequeDateLabel = TextView(this).apply { text = "تاریخ سررسید انتخاب نشده"; textSize = 15f; gravity = Gravity.CENTER }
         chequePanel.addView(chequeDateLabel, matchWidth())
+        var chequeDate: Calendar? = null
+        chequePanel.addView(Button(this).apply {
+            text = "انتخاب تاریخ چک (شمسی)"
+            setOnClickListener { chooseChequeDate { chosen, jalali -> chequeDate = chosen; chequeDateLabel.text = "سررسید چک: $jalali شمسی" } }
+        }, matchWidth())
         val chequeTimeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         chequeHourInput = visibleTimeField("ساعت", "09")
         chequeMinuteInput = visibleTimeField("دقیقه", "00")
         chequeTimeRow.addView(chequeHourInput, LinearLayout.LayoutParams(82, 58))
         chequeTimeRow.addView(TextView(this).apply { text = ":"; textSize = 28f; gravity = Gravity.CENTER; setTextColor(0xFF102A43.toInt()) }, LinearLayout.LayoutParams(34, 58))
         chequeTimeRow.addView(chequeMinuteInput, LinearLayout.LayoutParams(82, 58))
-        chequePanel.addView(TextView(this).apply { text = "ساعت یادآوری چک"; gravity = Gravity.CENTER; textSize = 14f }, matchWidth())
+        chequePanel.addView(TextView(this).apply { text = "ساعت هشدار (یک روز قبل از سررسید)"; gravity = Gravity.CENTER; textSize = 14f }, matchWidth())
         chequePanel.addView(chequeTimeRow, matchWidth())
-        var chequeDate: Calendar? = null
         chequePanel.addView(Button(this).apply {
-            text = "انتخاب تاریخ شمسی چک"
-            setOnClickListener { chooseChequeDate { chosen, jalali -> chequeDate = chosen; chequeDateLabel.text = "سررسید: " + jalali + " شمسی" } }
-        }, matchWidth())
-        val chequeActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; weightSum = 2f }
-        val chequeSaveButton = Button(this).apply {
             text = "ثبت یادآوری چک"
             setOnClickListener {
+                val bank = chequeBank.text.toString().trim()
                 val title = chequeTitle.text.toString().trim()
                 val date = chequeDate
-                if (title.isBlank() || date == null) Toast.makeText(this@MainActivity, "عنوان و تاریخ چک را وارد کن.", Toast.LENGTH_SHORT).show()
-                else {
-                    val ch = chequeHourInput.text.toString().toIntOrNull()
-                    val cm = chequeMinuteInput.text.toString().toIntOrNull()
-                    if (ch == null || ch !in 0..23 || cm == null || cm !in 0..59) { Toast.makeText(this@MainActivity, "ساعت یادآوری معتبر نیست.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-                    val due = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, ch); set(Calendar.MINUTE, cm); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-                    if (due.timeInMillis <= System.currentTimeMillis()) { Toast.makeText(this@MainActivity, "زمان یادآوری باید در آینده باشد.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-                    val entries = ChequeReminderStore.load(this@MainActivity)
-                    val id = (entries.maxOfOrNull { it.id } ?: 0) + 1
-                    val extra = " · بانک: " + chequeBank.text.toString().trim() + " · مبلغ: " + chequeAmount.text.toString().trim()
-                    val recordedPath = settingsPrefs().getString("recorded_یادآوری چک","") ?: ""
-                    val voiceInfo = if(recordedPath.isNotBlank() && File(recordedPath).exists()) " · صدا: " + recordedPath else ""
-                    val reminder = ChequeReminder(id, title + extra + voiceInfo, due.timeInMillis)
-                    entries.add(reminder); ChequeReminderStore.save(this@MainActivity, entries); ChequeReminderStore.schedule(this@MainActivity, reminder)
-                    chequeTitle.setText(""); chequeBank.setText(""); chequeAmount.setText(""); chequeDate = null; chequeDateLabel.text = "تاریخ سررسید انتخاب نشده"; renderChequeReminders()
-                }
+                val amount = chequeAmount.text.toString().trim()
+                if (bank.isBlank() || title.isBlank() || date == null) { Toast.makeText(this@MainActivity, "نام بانک، توضیحات و تاریخ چک را وارد کن.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                val ch = chequeHourInput.text.toString().toIntOrNull()
+                val cm = chequeMinuteInput.text.toString().toIntOrNull()
+                if (ch == null || ch !in 0..23 || cm == null || cm !in 0..59) { Toast.makeText(this@MainActivity, "ساعت هشدار معتبر نیست.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                val due = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, ch); set(Calendar.MINUTE, cm); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+                val alertAt = (due.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
+                if (alertAt.timeInMillis <= System.currentTimeMillis()) { Toast.makeText(this@MainActivity, "برای هشدار یک روز قبل، سررسید باید بیش از یک روز آینده باشد.", Toast.LENGTH_LONG).show(); return@setOnClickListener }
+                val banks = try { JSONArray(settingsPrefs().getString("chequeBanks", "[]")) } catch (_: Exception) { JSONArray() }
+                val known = (0 until banks.length()).map { banks.optString(it) }.toMutableList()
+                if (known.none { it.equals(bank, true) }) known.add(bank)
+                settingsPrefs().edit().putString("chequeBanks", JSONArray(known).toString()).apply()
+                refreshSavedBanks()
+                val entries = ChequeReminderStore.load(this@MainActivity)
+                val id = (entries.maxOfOrNull { it.id } ?: 0) + 1
+                val voicePath = settingsPrefs().getString("recorded_یادآوری چک", "") ?: ""
+                val voiceInfo = if (voicePath.isNotBlank() && File(voicePath).exists()) " · صدا: $voicePath" else ""
+                val j = gregorianToJalali(due.get(Calendar.YEAR), due.get(Calendar.MONTH) + 1, due.get(Calendar.DAY_OF_MONTH))
+                val details = "بانک: $bank · مبلغ: $amount · سررسید: %04d/%02d/%02d".format(j[0], j[1], j[2])
+                val reminder = ChequeReminder(id, "$details · $title$voiceInfo", alertAt.timeInMillis)
+                entries.add(reminder); ChequeReminderStore.save(this@MainActivity, entries); ChequeReminderStore.schedule(this@MainActivity, reminder)
+                chequeTitle.setText(""); chequeBank.setText(""); chequeAmount.setText(""); chequeDate = null
+                chequeDateLabel.text = "تاریخ سررسید انتخاب نشده"
+                settingsPrefs().edit().remove("recorded_یادآوری چک").apply()
+                chequeVoiceRow.visibility = View.GONE
+                renderChequeReminders()
+                Toast.makeText(this@MainActivity, "هشدار برای یک روز قبل از سررسید تنظیم شد.", Toast.LENGTH_SHORT).show()
             }
-        }
-        val chequeRecordButton = recordButton("یادآوری چک").apply { textSize = 11f }
-        chequeActionRow.addView(chequeSaveButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        chequeActionRow.addView(chequeRecordButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        chequePanel.addView(chequeActionRow, matchWidth())
+        }, matchWidth())
         chequeRemindersList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         chequePanel.addView(chequeRemindersList, matchWidth())
 
-        
         val alarmsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 alarmSection = sectionTitle("آلارم‌های ثبت‌شده")
         alarmsPanel.addView(alarmSection)
