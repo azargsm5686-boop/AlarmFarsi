@@ -552,7 +552,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val result = try { when(operation) {
                 "+" -> stored.add(right); "−" -> stored.subtract(right); "×" -> stored.multiply(right)
                 "÷" -> if (right.compareTo(java.math.BigDecimal.ZERO)==0) throw ArithmeticException() else stored.divide(right, 12, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
-                "x²" -> right.multiply(right); "√" -> right.sqrt(java.math.MathContext.DECIMAL128)
+                "x²" -> right.multiply(right); "√" -> java.math.BigDecimal.valueOf(kotlin.math.sqrt(right.toDouble()))
                 else -> right
             } } catch (_: Exception) { display.text = "خطا"; fresh = true; return }
             val resultText = result.stripTrailingZeros().toPlainString()
