@@ -690,11 +690,59 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         keypad.addView(clear, LinearLayout.LayoutParams(-1, 52).apply { setMargins(3, 4, 3, 2) })
         panel.addView(keypad, LinearLayout.LayoutParams(-1, -2))
+        fun numberWords(raw: String): String {
+            val u = listOf("", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
+            val teen = listOf("ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده")
+            val t = listOf("", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
+            val h = listOf("", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد")
+            val scale = listOf("", "هزار", "میلیون", "میلیارد", "تریلیون", "کوادریلیون", "کوینتیلیون", "سکستیلیون")
+            fun chunk(n: Int): String {
+                val z = mutableListOf<String>()
+                if (n / 100 > 0) z.add(h[n / 100])
+                val r = n % 100
+                if (r in 10..19) z.add(teen[r - 10]) else {
+                    if (r / 10 > 1) z.add(t[r / 10])
+                    if (r % 10 > 0) z.add(u[r % 10])
+                }
+                return z.joinToString(" و ")
+            }
+            val clean = raw.trim().removePrefix("-")
+            val integer = clean.substringBefore(".").trimStart('0').ifEmpty { "0" }
+            val groups = mutableListOf<String>()
+            var end = integer.length
+            var index = 0
+            while (end > 0 && index < scale.size) {
+                val begin = maxOf(0, end - 3)
+                val n = integer.substring(begin, end).toIntOrNull() ?: 0
+                if (n != 0) groups.add(chunk(n) + if (scale[index].isEmpty()) "" else " " + scale[index])
+                end = begin
+                index++
+            }
+            var result = groups.asReversed().joinToString(" و ").ifEmpty { "صفر" }
+            if (raw.startsWith("-")) result = "منفی " + result
+            if (clean.contains(".") && clean.substringAfter(".").isNotEmpty())
+                result += " ممیز " + clean.substringAfter(".").mapNotNull { it.digitToIntOrNull()?.let { d -> u[d] } }.joinToString(" و ")
+            return result
+        }
         display.setOnClickListener {
             val full = TextView(this).apply {
-                text = current; textSize = 27f; gravity = Gravity.CENTER; setTextColor(red); setPadding(12, 16, 12, 16)
+                text = current; textSize = 27f; gravity = Gravity.CENTER; setTextColor(red); setPadding(12, 8, 12, 2)
             }
-            AlertDialog.Builder(this).setTitle("عدد کامل").setView(full).setPositiveButton("بستن", null).show()
+            val words = TextView(this).apply {
+                text = numberWords(current); textSize = 16f; gravity = Gravity.CENTER; setTextColor(navy); setPadding(12, 2, 12, 12)
+            }
+            val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(full); addView(words) }
+            AlertDialog.Builder(this).setTitle("عدد کامل و حروف فارسی").setView(content)
+                .setNeutralButton("✎ یادداشت") { _, _ ->
+                    val memo = EditText(this).apply { hint = "یادداشت سبز برای این عدد"; setTextColor(green); minLines = 2 }
+                    AlertDialog.Builder(this).setTitle("یادداشت عدد").setView(memo)
+                        .setPositiveButton("ذخیره") { _, _ ->
+                            records.put(JSONObject().put("expression", "یادداشت عدد: " + current)
+                                .put("operand1", current).put("operand2", "").put("result", current)
+                                .put("operand1Note", memo.text.toString()).put("operand2Note", "").put("resultNote", ""))
+                            persist(); refreshHistory()
+                        }.setNegativeButton("انصراف", null).show()
+                }.setPositiveButton("بستن", null).show()
         }
         return panel
     }
