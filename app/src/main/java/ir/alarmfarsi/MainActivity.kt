@@ -915,6 +915,13 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         items.add(item)
         AlarmStore.save(this, items)
         AlarmStore.schedule(this, item)
+        val nextDefault = items.filter { it.at > System.currentTimeMillis() }.maxByOrNull { it.at }
+        val nextCalendar = Calendar.getInstance().apply {
+            if (nextDefault != null) { timeInMillis = nextDefault.at; add(Calendar.MINUTE, 10) }
+            else { set(Calendar.HOUR_OF_DAY, settingsPrefs().getInt("defaultAlarmStartHour", 9).coerceIn(0, 23)); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        }
+        hourInput.setText("%02d".format(nextCalendar.get(Calendar.HOUR_OF_DAY)))
+        minuteInput.setText("%02d".format(nextCalendar.get(Calendar.MINUTE)))
         if (item.note.isNotBlank()) saveTextRecord("آلارم", "یادداشت", item.note + "\nساعت: %02d:%02d".format(hour, minute))
         note.setText("")
         selectedSoundUri = ""
@@ -1136,7 +1143,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val alert = Calendar.getInstance().apply { timeInMillis = reminder.at }
             val alertDate = gregorianToJalali(alert.get(Calendar.YEAR), alert.get(Calendar.MONTH) + 1, alert.get(Calendar.DAY_OF_MONTH))
             val titleWithoutVoice = reminder.title.substringBefore(" · صدا:")
-            val dueLine = titleWithoutVoice.substringBefore(" · توضیحات:").ifBlank { titleWithoutVoice }
+            val parts = titleWithoutVoice.split(" · ")
+            val bankLine = parts.getOrNull(0).orEmpty()
+            val amountLine = parts.getOrNull(1).orEmpty().replace(Regex("\\s*سررسید:?\\s*"), " ").trim()
+            val dueLine = parts.drop(3).joinToString(" · ").ifBlank { parts.getOrNull(2).orEmpty() }
             val dateRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT; layoutDirection = View.LAYOUT_DIRECTION_RTL }
             dateRow.addView(TextView(this).apply {
                 text = "%02d:%02d".format(alert.get(Calendar.HOUR_OF_DAY), alert.get(Calendar.MINUTE))
@@ -1150,11 +1160,14 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             })
             details.addView(dateRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             details.addView(TextView(this).apply {
-                text = dueLine
-                textSize = 15f
-                gravity = Gravity.RIGHT
-                setSingleLine(true)
-                ellipsize = android.text.TextUtils.TruncateAt.END
+                text = listOf(bankLine, amountLine).filter { it.isNotBlank() }.joinToString("   ")
+                textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.RIGHT
+                setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            details.addView(TextView(this).apply {
+                text = dueLine; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD)
+                gravity = Gravity.RIGHT; setTextColor(0xFFD32F2F.toInt())
+                setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
             })
             details.addView(TextView(this).apply { text = "هشدار: یک روز پیش از سررسید"; textSize = 12f; gravity = Gravity.RIGHT; setTextColor(0xFF527080.toInt()) })
             val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
@@ -1681,10 +1694,19 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
     private fun settingsPrefs() = getSharedPreferences("rahimi_settings", MODE_PRIVATE)
     private fun showAppSettings() {
-        val options = arrayOf("انتخاب زبان", "انتخاب تم برنامه", "اندازه نوشتار", "رنگ زمینه یادداشت‌ها", "نوع قلم", "مسیر ثبت در حافظه", "امنیت و رمز ورودی", "انتخاب روز اول هفته")
+        val options = arrayOf("انتخاب زبان", "انتخاب تم برنامه", "اندازه نوشتار", "رنگ زمینه یادداشت‌ها", "نوع قلم", "مسیر ثبت در حافظه", "امنیت و رمز ورودی", "انتخاب روز اول هفته", "ساعت پیش‌فرض شروع ثبت هشدارها")
         AlertDialog.Builder(this).setTitle("تنظیمات آلارم رحیمی").setItems(options) { _, i ->
-            when(i) { 0 -> chooseAppLanguage(); 1 -> chooseAppTheme(); 2 -> chooseTextSize(); 3 -> chooseNoteColor(); 4 -> chooseTypeface(); 5 -> chooseStoragePath(); 6 -> configureSecurity(); 7 -> chooseFirstDayOfWeek() }
+            when(i) { 0 -> chooseAppLanguage(); 1 -> chooseAppTheme(); 2 -> chooseTextSize(); 3 -> chooseNoteColor(); 4 -> chooseTypeface(); 5 -> chooseStoragePath(); 6 -> configureSecurity(); 7 -> chooseFirstDayOfWeek(); 8 -> chooseDefaultAlarmStartHour() }
         }.setNegativeButton("بستن", null).show()
+    }
+    private fun chooseDefaultAlarmStartHour() {
+        val current = settingsPrefs().getInt("defaultAlarmStartHour", 9).coerceIn(0, 23)
+        val picker = NumberPicker(this).apply { minValue = 0; maxValue = 23; value = current; setFormatter { "%02d".format(it) } }
+        AlertDialog.Builder(this).setTitle("ساعت پیش‌فرض شروع ثبت هشدارها").setView(picker)
+            .setPositiveButton("ذخیره") { _, _ ->
+                settingsPrefs().edit().putInt("defaultAlarmStartHour", picker.value).apply()
+                Toast.makeText(this, "ساعت پیش‌فرض ذخیره شد.", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("انصراف", null).show()
     }
     private fun chooseFirstDayOfWeek() {
         val values = intArrayOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
