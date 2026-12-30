@@ -548,6 +548,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 170))
         val records = try { JSONArray(settingsPrefs().getString("calculatorTransactions", "[]")) } catch (_: Exception) { JSONArray() }
         fun persist() { settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply() }
+        var refreshHistory: () -> Unit = {}
         fun editNote(item: JSONObject, field: String, title: String) {
             val memo = EditText(this).apply {
                 hint = "یادداشت این عدد"; minLines = 2; gravity = Gravity.TOP or Gravity.RIGHT
@@ -566,7 +567,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             row.addView(key("✎", green) { editNote(item, field + "Note", "یادداشت $label") }, LinearLayout.LayoutParams(46, 42))
             parent.addView(row)
         }
-        fun refreshHistory() {
+        refreshHistory = {
             history.removeAllViews()
             for (i in records.length() - 1 downTo 0) {
                 val item = records.optJSONObject(i) ?: continue
