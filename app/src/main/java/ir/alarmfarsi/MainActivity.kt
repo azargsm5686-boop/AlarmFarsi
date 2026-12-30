@@ -88,6 +88,7 @@ class MainActivity : Activity() {
     private var alarmVoicePlayButton: View? = null
     private var alarmVoiceDeleteButton: View? = null
     private var birthdayPlaybackButton: Button? = null
+    private var chequeVoiceRowView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -294,6 +295,7 @@ alarmPanel.addView(TextView(this).apply {
             settingsPrefs().edit().remove("recorded_یادآوری چک").apply()
             chequeVoiceRow.visibility = View.GONE
         }, LinearLayout.LayoutParams(52, 52).apply { setMargins(4, 4, 4, 4) })
+        chequeVoiceRowView = chequeVoiceRow
         val existingChequeVoice = settingsPrefs().getString("recorded_یادآوری چک", "") ?: ""
         if (existingChequeVoice.isNotBlank() && File(existingChequeVoice).exists()) chequeVoiceRow.visibility = View.VISIBLE
         chequePanel.addView(chequeVoiceRow, matchWidth())
@@ -701,6 +703,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             if(File(path).exists()){
                 if(activeRecordSection=="آلارم"){selectedSoundUri=Uri.fromFile(File(path)).toString();soundLabel.text="صدای ضبط‌شده انتخاب شد";alarmVoicePlayButton?.parent?.let{(it as? View)?.visibility=View.VISIBLE}}
                 if(activeRecordSection=="تولد عزیزان"){birthdaySoundUri=Uri.fromFile(File(path)).toString();birthdaySoundLabel.text="صدای ضبط‌شده انتخاب شد";birthdayPlaybackButton?.visibility=View.VISIBLE}
+                if(activeRecordSection=="یادآوری چک"){chequeVoiceRowView?.visibility=View.VISIBLE}
             }
             Toast.makeText(this,"ضبط در بخش ${activeRecordSection} ذخیره شد.",Toast.LENGTH_SHORT).show();return}
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),813);Toast.makeText(this,"اجازه میکروفون را بده و دوباره ضبط را بزن.",Toast.LENGTH_LONG).show();return}
