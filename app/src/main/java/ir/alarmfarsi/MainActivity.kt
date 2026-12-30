@@ -21,6 +21,7 @@ import android.widget.EditText
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
 import android.widget.NumberPicker
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -599,7 +600,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             keypad.addView(row)
         }
         keypad.addView(Button(this).apply { text = "صفر کردن همه"; textSize = 18f; setBackgroundColor(0xFFC62828.toInt()); setTextColor(-1)
-            setOnClickListener { current="0"; stored=java.math.BigDecimal.ZERO; operation=""; fresh=true; display.text=current; records.clear(); settingsPrefs().edit().putString("calculatorTransactions",records.toString()).apply(); refreshHistory() }
+            setOnClickListener { current="0"; stored=java.math.BigDecimal.ZERO; operation=""; fresh=true; display.text=current; for (index in records.length()-1 downTo 0) records.remove(index); settingsPrefs().edit().putString("calculatorTransactions",records.toString()).apply(); refreshHistory() }
         }, matchWidth())
         panel.addView(keypad, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         display.setOnClickListener {
