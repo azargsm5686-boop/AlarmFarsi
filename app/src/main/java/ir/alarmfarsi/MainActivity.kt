@@ -1118,22 +1118,61 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         chequeRemindersList.removeAllViews()
         val entries = ChequeReminderStore.load(this).sortedBy { it.at }
         entries.forEach { reminder ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val c = Calendar.getInstance().apply { timeInMillis = reminder.at }
-            val j = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH)+1, c.get(Calendar.DAY_OF_MONTH))
-            val dateText = "%04d/%02d/%02d".format(j[0],j[1],j[2])
-            row.addView(TextView(this).apply { text = reminder.title.substringBefore(" · صدا:") + " · سررسید " + dateText + " · " + "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); textSize = 15f }, LinearWeight(1f))
-            val voicePath = reminder.title.substringAfter(" · صدا:", "").trim()
-            if(voicePath.isNotBlank() && File(voicePath).exists()) row.addView(Button(this).apply{text="▶ صدا";setOnClickListener{try{android.media.MediaPlayer().apply{setDataSource(voicePath);setOnPreparedListener{it.start()};setOnCompletionListener{it.release()};prepareAsync()}}catch(_:Exception){Toast.makeText(this@MainActivity,"پخش صدا ممکن نیست.",Toast.LENGTH_SHORT).show()}}})
-            row.addView(Button(this).apply {
-                text = "حذف"
-                setOnClickListener {
-                    ChequeReminderStore.cancel(this@MainActivity, reminder.id)
-                    val all = ChequeReminderStore.load(this@MainActivity)
-                    all.removeAll { it.id == reminder.id }; ChequeReminderStore.save(this@MainActivity, all); renderChequeReminders()
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(8, 5, 8, 5)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFFF4F8FA.toInt())
+                    cornerRadius = 16f
+                    setStroke(2, 0xFF9FB8C8.toInt())
                 }
+            }
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT }
+            val alert = Calendar.getInstance().apply { timeInMillis = reminder.at }
+            val alertDate = gregorianToJalali(alert.get(Calendar.YEAR), alert.get(Calendar.MONTH) + 1, alert.get(Calendar.DAY_OF_MONTH))
+            val titleWithoutVoice = reminder.title.substringBefore(" · صدا:")
+            val dueLine = titleWithoutVoice.substringBefore(" · توضیحات:").ifBlank { titleWithoutVoice }
+            val dateRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+            dateRow.addView(TextView(this).apply {
+                text = "%02d:%02d".format(alert.get(Calendar.HOUR_OF_DAY), alert.get(Calendar.MINUTE))
+                textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); textDirection = View.TEXT_DIRECTION_LTR
+                setPadding(0, 0, 18, 0)
             })
-            chequeRemindersList.addView(row, matchWidth())
+            dateRow.addView(TextView(this).apply {
+                text = "%02d/%02d/%02d".format(alertDate[0] % 100, alertDate[1], alertDate[2])
+                textSize = 16f; setTypeface(null, android.graphics.Typeface.BOLD); textDirection = View.TEXT_DIRECTION_LTR
+                setPadding(0, 0, 18, 0)
+            })
+            details.addView(dateRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            details.addView(TextView(this).apply {
+                text = dueLine
+                textSize = 15f
+                gravity = Gravity.RIGHT
+                setSingleLine(true)
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            details.addView(TextView(this).apply { text = "هشدار: یک روز پیش از سررسید"; textSize = 12f; gravity = Gravity.RIGHT; setTextColor(0xFF527080.toInt()) })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
+            val voicePath = reminder.title.substringAfter(" · صدا:", "").trim()
+            if (voicePath.isNotBlank() && File(voicePath).exists()) {
+                actions.addView(recorderCircle("sound") {
+                    try { android.media.MediaPlayer().apply { setDataSource(voicePath); setOnPreparedListener { it.start() }; setOnCompletionListener { it.release() }; prepareAsync() } }
+                    catch (_: Exception) { Toast.makeText(this@MainActivity, "پخش صدا ممکن نیست.", Toast.LENGTH_SHORT).show() }
+                })
+            }
+            actions.addView(alarmCircle(false) {
+                ChequeReminderStore.cancel(this@MainActivity, reminder.id)
+                val all = ChequeReminderStore.load(this@MainActivity)
+                all.removeAll { it.id == reminder.id }
+                ChequeReminderStore.save(this@MainActivity, all)
+                renderChequeReminders()
+            })
+            card.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.TOP })
+            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            chequeRemindersList.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            chequeRemindersList.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
         if (entries.isEmpty()) chequeRemindersList.addView(TextView(this).apply { text = "یادآوری چکی ثبت نشده است" })
     }
