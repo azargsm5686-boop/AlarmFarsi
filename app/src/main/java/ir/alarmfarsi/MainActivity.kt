@@ -532,9 +532,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 setColor(android.graphics.Color.WHITE); cornerRadius = 14f; setStroke(2, 0xFF78909C.toInt())
             }
         }
-        panel.addView(display, LinearLayout.LayoutParams(-1, 82))
+        panel.addView(display, LinearLayout.LayoutParams(-1, 116))
         val historyTitle = TextView(this).apply {
-            text = "تراکنش‌ها  |  برای یادداشت، قلم کنار هر عدد را بزنید"
+            text = "تاریخچه محاسبات؛ برای یادداشت روی هر عدد بزنید"
             textSize = 14f; setTextColor(navy); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             setPadding(4, 5, 4, 3)
         }
@@ -545,7 +545,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(5, 3, 5, 3) }
         historyScroll.addView(history)
-        panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 170))
+        panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 112))
         val records = try { JSONArray(settingsPrefs().getString("calculatorTransactions", "[]")) } catch (_: Exception) { JSONArray() }
         fun persist() { settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply() }
         var refreshHistory: () -> Unit = {}
@@ -557,38 +557,127 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             AlertDialog.Builder(this).setTitle(title).setView(memo).setNegativeButton("انصراف", null)
                 .setPositiveButton("ذخیره") { _, _ -> item.put(field, memo.text.toString().trim()); persist(); refreshHistory() }.show()
         }
-        fun valueRow(parent: LinearLayout, item: JSONObject, field: String, label: String) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val value = TextView(this).apply {
-                text = "$label: " + item.optString(field); textSize = 16f; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-                setTextColor(if (item.optString(field).filter { it.isDigit() }.length > 9) red else navy)
+        fun formatNumber(raw: String): String {
+            val clean = raw.replace(",", "")
+            val negative = clean.startsWith("-")
+            val body = clean.removePrefix("-")
+            val integer = body.substringBefore(".").reversed().chunked(3).joinToString(",").reversed()
+            val fraction = body.substringAfter(".", "")
+            return (if (negative) "-" else "") + integer + if (body.contains(".") && fraction.isNotEmpty()) ".$fraction" else ""
+        }
+        fun openNumberPopup(item: JSONObject, field: String) {
+            val value = item.optString(field)
+            val memo = EditText(this).apply {
+                hint = "یادداشت این عدد"
+                minLines = 2
+                gravity = Gravity.TOP or Gravity.RIGHT
+                setText(item.optString(field + "Note"))
+                setTextColor(green)
             }
-            row.addView(value, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(key("✎", green) { editNote(item, field + "Note", "یادداشت $label") }, LinearLayout.LayoutParams(46, 42))
-            parent.addView(row)
+            val words = TextView(this).apply {
+                visibility = View.GONE
+                textSize = 18f
+                gravity = Gravity.CENTER
+                setTextColor(navy)
+                setPadding(8, 8, 8, 8)
+            }
+            val valueView = TextView(this).apply {
+                text = formatNumber(value)
+                textSize = 27f
+                gravity = Gravity.CENTER
+                setTextColor(navy)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setPadding(8, 12, 8, 12)
+            }
+            val letterButton = object : View(this) {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                init { isClickable = true; contentDescription = "نمایش عدد به حروف"; setOnClickListener {
+                    words.text = numberWords(value)
+                    words.visibility = if (words.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                } }
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    val cx=width/2f; val cy=height/2f; val r=minOf(width,height)*.43f
+                    paint.style=android.graphics.Paint.Style.FILL; paint.color=navy; canvas.drawCircle(cx,cy,r,paint)
+                    paint.style=android.graphics.Paint.Style.STROKE; paint.strokeWidth=2f; paint.color=0xFF6FA8C8.toInt(); canvas.drawCircle(cx,cy,r-1f,paint)
+                    paint.style=android.graphics.Paint.Style.FILL; paint.color=android.graphics.Color.WHITE
+                    paint.textAlign=android.graphics.Paint.Align.CENTER; paint.typeface=android.graphics.Typeface.DEFAULT_BOLD; paint.textSize=r*1.05f
+                    canvas.drawText("A",cx,cy-r*.0f-paint.ascent()/2f,paint)
+                }
+            }.apply { layoutParams=LinearLayout.LayoutParams(52,52) }
+            val popup = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(14, 4, 14, 4)
+                addView(valueView, matchWidth())
+                addView(letterButton, LinearLayout.LayoutParams(52,52).apply { gravity=Gravity.CENTER })
+                addView(words, matchWidth())
+                addView(memo, matchWidth())
+            }
+            AlertDialog.Builder(this).setTitle("یادداشت عدد").setView(popup)
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("ذخیره") { _, _ ->
+                    item.put(field + "Note", memo.text.toString().trim())
+                    persist()
+                    refreshHistory()
+                }.show()
+        }
+        fun numberCell(item: JSONObject, field: String): View {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(7, 7, 7, 7)
+                isClickable = true
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFFFFFFFF.toInt()); cornerRadius=9f; setStroke(1,0xFFD5E0E7.toInt())
+                }
+                setOnClickListener { openNumberPopup(item, field) }
+            }
+            box.addView(TextView(this).apply {
+                text = formatNumber(item.optString(field))
+                textSize = 19f
+                gravity = Gravity.CENTER
+                setTextColor(navy)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }, matchWidth())
+            val memo = item.optString(field + "Note")
+            if (memo.isNotBlank()) box.addView(TextView(this).apply {
+                text = memo
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(green)
+                setPadding(2,3,2,0)
+            }, matchWidth())
+            return box
         }
         refreshHistory = {
             history.removeAllViews()
             for (i in records.length() - 1 downTo 0) {
                 val item = records.optJSONObject(i) ?: continue
                 val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL; setPadding(6, 5, 6, 5)
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(7, 8, 7, 8)
                     background = android.graphics.drawable.GradientDrawable().apply {
                         setColor(0xFFF7FAFC.toInt()); cornerRadius = 10f; setStroke(1, 0xFFD5E0E7.toInt())
                     }
                 }
-                card.addView(TextView(this).apply {
-                    text = item.optString("expression"); textSize = 15f; gravity = Gravity.RIGHT
-                    setTextColor(navy); setTypeface(null, android.graphics.Typeface.BOLD)
-                })
-                valueRow(card, item, "operand1", "عدد اول")
-                if (item.optString("operand2").isNotBlank()) valueRow(card, item, "operand2", "عدد دوم")
-                valueRow(card, item, "result", "نتیجه")
-                val trash = key("🗑", red) {
-                    records.remove(i); persist(); refreshHistory()
+                val expressionRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_LTR
                 }
-                card.addView(trash, LinearLayout.LayoutParams(48, 40).apply { gravity = Gravity.LEFT })
-                history.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(2, 3, 2, 3) })
+                expressionRow.addView(numberCell(item, "operand1"), LinearLayout.LayoutParams(0,-2,1f))
+                val op = item.optString("expression").let { exp ->
+                    when { exp.contains(" + ") -> "+"; exp.contains(" − ") -> "−"; exp.contains(" × ") -> "*"; exp.contains(" ÷ ") -> "/"; exp.contains("*") -> "*"; exp.contains("+") -> "+"; else -> "" }
+                }
+                expressionRow.addView(TextView(this).apply { text=op; textSize=18f; gravity=Gravity.CENTER; setTextColor(navy); setTypeface(null,android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(-2,-2))
+                if (item.optString("operand2").isNotBlank()) {
+                    expressionRow.addView(numberCell(item, "operand2"), LinearLayout.LayoutParams(0,-2,1f))
+                    expressionRow.addView(TextView(this).apply { text="="; textSize=18f; gravity=Gravity.CENTER; setTextColor(navy) }, LinearLayout.LayoutParams(-2,-2))
+                }
+                expressionRow.addView(numberCell(item, "result"), LinearLayout.LayoutParams(0,-2,1f))
+                card.addView(expressionRow, matchWidth())
+                val trash = key("🗑", red) { records.remove(i); persist(); refreshHistory() }
+                card.addView(trash, LinearLayout.LayoutParams(44,38).apply { gravity=Gravity.LEFT })
+                history.addView(card, LinearLayout.LayoutParams(-1,-2).apply { setMargins(2,6,2,6) })
             }
         }
         refreshHistory()
