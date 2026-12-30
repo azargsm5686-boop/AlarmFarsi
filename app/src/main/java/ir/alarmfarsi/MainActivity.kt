@@ -501,111 +501,200 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
 
     private fun buildCalculatorPanel(): LinearLayout {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 8, 8, 8) }
-        val display = TextView(this).apply {
-            text = "0"; textSize = 34f; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
-            setPadding(12, 14, 12, 14); setTextColor(0xFF102A43.toInt())
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = 12f; setStroke(2, 0xFF78909C.toInt()) }
+        val navy = 0xFF17324D.toInt()
+        val blue = 0xFF176B87.toInt()
+        val green = 0xFF16833B.toInt()
+        val red = 0xFFB71C1C.toInt()
+        fun face(color: Int, radius: Float = 12f): android.graphics.drawable.GradientDrawable =
+            android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = radius }
+        fun key(label: String, color: Int, action: () -> Unit): Button =
+            Button(this).apply {
+                text = label; textSize = 23f; isAllCaps = false; setTextColor(android.graphics.Color.WHITE)
+                background = face(color, 14f); minHeight = 0; minimumHeight = 0
+                setPadding(2, 0, 2, 0); setOnClickListener { action() }
+            }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(6, 6, 6, 8)
+            setBackgroundColor(0xFFF0F4F7.toInt())
         }
-        panel.addView(display, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 76))
         var current = "0"
         var stored = java.math.BigDecimal.ZERO
         var operation = ""
         var fresh = true
-        val historyScroll = ScrollView(this).apply { isFillViewport = false }
-        val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var firstNote = ""
+        var secondNote = ""
+        var resultNote = ""
+        val display = TextView(this).apply {
+            text = "0"; textSize = 34f; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            setPadding(14, 8, 14, 8); setTextColor(navy); typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.WHITE); cornerRadius = 14f; setStroke(2, 0xFF78909C.toInt())
+            }
+        }
+        panel.addView(display, LinearLayout.LayoutParams(-1, 82))
+        val historyTitle = TextView(this).apply {
+            text = "تراکنش‌ها  |  برای یادداشت، قلم کنار هر عدد را بزنید"
+            textSize = 14f; setTextColor(navy); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            setPadding(4, 5, 4, 3)
+        }
+        panel.addView(historyTitle, LinearLayout.LayoutParams(-1, 32))
+        val historyScroll = ScrollView(this).apply {
+            isFillViewport = false
+            background = face(android.graphics.Color.WHITE)
+        }
+        val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(5, 3, 5, 3) }
         historyScroll.addView(history)
-        panel.addView(historyScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 170))
         val records = try { JSONArray(settingsPrefs().getString("calculatorTransactions", "[]")) } catch (_: Exception) { JSONArray() }
+        fun persist() { settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply() }
+        fun editNote(item: JSONObject, field: String, title: String) {
+            val memo = EditText(this).apply {
+                hint = "یادداشت این عدد"; minLines = 2; gravity = Gravity.TOP or Gravity.RIGHT
+                setText(item.optString(field)); setTextColor(green)
+            }
+            AlertDialog.Builder(this).setTitle(title).setView(memo).setNegativeButton("انصراف", null)
+                .setPositiveButton("ذخیره") { _, _ -> item.put(field, memo.text.toString().trim()); persist(); refreshHistory() }.show()
+        }
+        fun valueRow(parent: LinearLayout, item: JSONObject, field: String, label: String) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val value = TextView(this).apply {
+                text = "$label: " + item.optString(field); textSize = 16f; gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+                setTextColor(if (item.optString(field).filter { it.isDigit() }.length > 9) red else navy)
+            }
+            row.addView(value, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(key("✎", green) { editNote(item, field + "Note", "یادداشت $label") }, LinearLayout.LayoutParams(46, 42))
+            parent.addView(row)
+        }
         fun refreshHistory() {
             history.removeAllViews()
-            for (i in records.length()-1 downTo 0) {
+            for (i in records.length() - 1 downTo 0) {
                 val item = records.optJSONObject(i) ?: continue
-                val line = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 7, 8, 7) }
-                line.addView(TextView(this).apply { text = item.optString("expression"); textSize = 16f; gravity = Gravity.RIGHT; setTypeface(null, android.graphics.Typeface.BOLD) })
-                line.addView(TextView(this).apply { text = item.optString("result"); textSize = 18f; gravity = Gravity.RIGHT; setTextColor(0xFFB71C1C.toInt()) })
-                val annotation = item.optString("annotation")
-                if (annotation.isNotBlank()) line.addView(TextView(this).apply { text = annotation; textSize = 14f; gravity = Gravity.RIGHT; setTextColor(0xFF16833B.toInt()) })
-                line.setOnClickListener {
-                    val memo = EditText(this@MainActivity).apply { hint = "یادداشت سبز برای این عدد"; setText(item.optString("annotation")); setTextColor(0xFF16833B.toInt()); minLines = 2; gravity = Gravity.TOP or Gravity.RIGHT }
-                    AlertDialog.Builder(this@MainActivity).setTitle(item.optString("result")).setView(memo)
-                        .setPositiveButton("ذخیره") { _, _ -> item.put("annotation", memo.text.toString()); settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply(); refreshHistory() }
-                        .setNegativeButton("بستن", null).show()
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(6, 5, 6, 5)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFFF7FAFC.toInt()); cornerRadius = 10f; setStroke(1, 0xFFD5E0E7.toInt())
+                    }
                 }
-                line.setOnLongClickListener {
-                    val full = TextView(this@MainActivity).apply { text = item.optString("result"); textSize = 28f; gravity = Gravity.CENTER; setTextColor(0xFFB71C1C.toInt()) }
-                    AlertDialog.Builder(this@MainActivity).setTitle("نتیجهٔ کامل").setView(full).setPositiveButton("بستن", null).show(); true
+                card.addView(TextView(this).apply {
+                    text = item.optString("expression"); textSize = 15f; gravity = Gravity.RIGHT
+                    setTextColor(navy); setTypeface(null, android.graphics.Typeface.BOLD)
+                })
+                valueRow(card, item, "operand1", "عدد اول")
+                if (item.optString("operand2").isNotBlank()) valueRow(card, item, "operand2", "عدد دوم")
+                valueRow(card, item, "result", "نتیجه")
+                val trash = key("🗑", red) {
+                    records.remove(i); persist(); refreshHistory()
                 }
-                history.addView(line, matchWidth())
-                history.addView(View(this).apply { setBackgroundColor(0x22000000) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+                card.addView(trash, LinearLayout.LayoutParams(48, 40).apply { gravity = Gravity.LEFT })
+                history.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(2, 3, 2, 3) })
             }
         }
         refreshHistory()
-        fun showValue() { val digits=current.filter { it.isDigit() }; display.text=if(digits.length>9) digits.take(4)+"…"+digits.takeLast(4) else current; display.setTextColor(if(digits.length>9) 0xFFD00000.toInt() else 0xFF102A43.toInt()) }
+        fun showValue() {
+            val digits = current.filter { it.isDigit() }
+            display.text = if (digits.length > 9) digits.take(4) + "…" + digits.takeLast(4) else current
+            display.setTextColor(if (digits.length > 9) red else navy)
+        }
         fun addDigit(d: String) {
             val raw = current.replace(",", "")
-            if (fresh) { current = d; fresh = false }
-            else if (raw.length < 24) current = if (current == "0") d else current + d
+            val count = raw.count { it.isDigit() }
+            if (fresh) { current = if (d == ".") "0." else d; fresh = false }
+            else if (count < 24 || d == ".") {
+                if (d != "." || !current.contains(".")) current += d
+            }
             showValue()
         }
+        fun saveTransaction(a: String, op: String, b: String, result: String) {
+            records.put(JSONObject().put("expression", "$a $op $b =")
+                .put("operand1", a).put("operand2", b).put("result", result)
+                .put("operand1Note", firstNote).put("operand2Note", secondNote).put("resultNote", resultNote))
+            persist(); refreshHistory()
+            firstNote = ""; secondNote = ""; resultNote = ""
+        }
         fun calculate() {
-            val right = current.replace(",", "").toBigDecimalOrNull() ?: return
-            val result = try { when(operation) {
-                "+" -> stored.add(right); "−" -> stored.subtract(right); "×" -> stored.multiply(right)
-                "÷" -> if (right.compareTo(java.math.BigDecimal.ZERO)==0) throw ArithmeticException() else stored.divide(right, 12, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
-                "x²" -> right.multiply(right); "√" -> java.math.BigDecimal.valueOf(kotlin.math.sqrt(right.toDouble()))
-                else -> right
-            } } catch (_: Exception) { display.text = "خطا"; fresh = true; return }
-            val resultText = result.stripTrailingZeros().toPlainString()
-            val expression = if (operation.isBlank()) current else stored.toPlainString() + " " + operation + " " + right.toPlainString()
-            records.put(JSONObject().put("expression", expression).put("result", resultText).put("annotation", "").put("created", System.currentTimeMillis()))
-            settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply()
-            current = resultText.take(24); showValue(); fresh = true; operation = ""
-            refreshHistory()
-        }
-        val advanced = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = true }
-        val advancedRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("sin", "cos", "tan", "√", "x²", "xʸ", "1/x", "%", "π").forEach { key ->
-            advancedRow.addView(Button(this).apply {
-                text = key; textSize = 15f
-                setOnClickListener {
-                    val n = current.toDoubleOrNull()
-                    when(key) {
-                        "sin","cos","tan" -> if(n!=null) { current = when(key) { "sin" -> kotlin.math.sin(Math.toRadians(n)); "cos" -> kotlin.math.cos(Math.toRadians(n)); else -> kotlin.math.tan(Math.toRadians(n)) }.toString(); showValue(); fresh=true }
-                        "π" -> { current = Math.PI.toString(); showValue(); fresh=true }
-                        "1/x" -> if(n!=null && n!=0.0) { current=(1.0/n).toString(); showValue(); fresh=true }
-                        "%" -> if(n!=null) { current=(n/100.0).toString(); showValue(); fresh=true }
-                        "√","x²" -> { operation=key; calculate() }
-                    }
+            if (operation.isBlank()) return
+            try {
+                val a = stored
+                val b = java.math.BigDecimal(current)
+                val result = when (operation) {
+                    "+" -> a.add(b)
+                    "−" -> a.subtract(b)
+                    "×" -> a.multiply(b)
+                    "÷" -> if (b.compareTo(java.math.BigDecimal.ZERO) == 0) throw ArithmeticException() else a.divide(b, 12, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+                    else -> b
                 }
-            }, LinearLayout.LayoutParams(66, 52))
-        }
-        advanced.addView(advancedRow); panel.addView(advanced, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 56))
-        val keypad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val rows = listOf(listOf("7","8","9","÷"),listOf("4","5","6","×"),listOf("1","2","3","−"),listOf("0",".","=","+"))
-        rows.forEach { keys ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            keys.forEach { key ->
-                row.addView(Button(this).apply {
-                    text = key; textSize = 23f; setTextColor(if(key in listOf("+","−","×","÷","=")) 0xFFFFFFFF.toInt() else 0xFF102A43.toInt())
-                    setBackgroundColor(if(key in listOf("+","−","×","÷","=")) 0xFF1565C0.toInt() else 0xFFE3EDF3.toInt())
-                    setOnClickListener { when(key) {
-                        "=" -> calculate()
-                        "+","−","×","÷" -> { stored=current.replace(",","").toBigDecimalOrNull()?:java.math.BigDecimal.ZERO; operation=key; fresh=true }
-                        "." -> if(!current.contains(".")) { current+="."; showValue() }
-                        else -> addDigit(key)
-                    } }
-                }, LinearLayout.LayoutParams(0, 54, 1f).apply { setMargins(2,2,2,2) })
+                val left = a.stripTrailingZeros().toPlainString()
+                val right = b.stripTrailingZeros().toPlainString()
+                current = result.stripTrailingZeros().toPlainString()
+                saveTransaction(left, operation, right, current)
+                operation = ""; fresh = true; showValue()
+            } catch (_: Exception) {
+                Toast.makeText(this, "محاسبه ممکن نیست؛ عدد یا تقسیم را بررسی کنید.", Toast.LENGTH_SHORT).show()
             }
-            keypad.addView(row)
         }
-        keypad.addView(Button(this).apply { text = "صفر کردن همه"; textSize = 18f; setBackgroundColor(0xFFC62828.toInt()); setTextColor(-1)
-            setOnClickListener { current="0"; stored=java.math.BigDecimal.ZERO; operation=""; fresh=true; display.text=current; for (index in records.length()-1 downTo 0) records.remove(index); settingsPrefs().edit().putString("calculatorTransactions",records.toString()).apply(); refreshHistory() }
-        }, matchWidth())
-        panel.addView(keypad, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val advancedScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = true }
+        val advanced = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val advKeys = listOf("sin", "cos", "tan", "√", "x²", "xʸ", "1/x", "%", "π")
+        advKeys.forEach { label ->
+            advanced.addView(key(label, blue) {
+                try {
+                    val n = java.math.BigDecimal(current)
+                    current = when (label) {
+                        "√" -> kotlin.math.sqrt(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "x²" -> n.multiply(n).toPlainString()
+                        "1/x" -> java.math.BigDecimal.ONE.divide(n, 12, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                        "%" -> n.divide(java.math.BigDecimal("100")).stripTrailingZeros().toPlainString()
+                        "π" -> "3.141592653589793"
+                        "sin" -> kotlin.math.sin(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "cos" -> kotlin.math.cos(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "tan" -> kotlin.math.tan(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "xʸ" -> { stored = n; operation = "^"; fresh = true; current }
+                        else -> current
+                    }
+                    if (label != "xʸ") { if (current.filter { it.isDigit() }.length > 24) current = current.take(24); fresh = true; showValue() }
+                } catch (_: Exception) { Toast.makeText(this, "عملیات برای این عدد ممکن نیست.", Toast.LENGTH_SHORT).show() }
+            }, LinearLayout.LayoutParams(62, 46).apply { setMargins(3, 3, 3, 3) })
+        }
+        advancedScroll.addView(advanced)
+        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 54))
+        val keypad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rows = listOf(
+            listOf("7", "8", "9", "÷"),
+            listOf("4", "5", "6", "×"),
+            listOf("1", "2", "3", "−"),
+            listOf("0", ".", "=", "+")
+        )
+        rows.forEach { labels ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            labels.forEach { label ->
+                val color = if (label in listOf("+", "−", "×", "÷", "=")) blue else navy
+                row.addView(key(label, color) {
+                    when (label) {
+                        in listOf("+", "−", "×", "÷") -> {
+                            stored = try { java.math.BigDecimal(current) } catch (_: Exception) { java.math.BigDecimal.ZERO }
+                            operation = label; fresh = true
+                        }
+                        "=" -> calculate()
+                        "." -> addDigit(".")
+                        else -> addDigit(label)
+                    }
+                }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(3, 3, 3, 3) })
+            }
+            keypad.addView(row, LinearLayout.LayoutParams(-1, 64))
+        }
+        val clear = key("🗑  صفر کردن همه", red) {
+            current = "0"; stored = java.math.BigDecimal.ZERO; operation = ""; fresh = true
+            records.length().let { count -> for (i in count - 1 downTo 0) records.remove(i) }
+            persist(); refreshHistory(); showValue()
+        }
+        keypad.addView(clear, LinearLayout.LayoutParams(-1, 52).apply { setMargins(3, 4, 3, 2) })
+        panel.addView(keypad, LinearLayout.LayoutParams(-1, -2))
         display.setOnClickListener {
-            val full = TextView(this).apply { text=current; textSize=28f; gravity=Gravity.CENTER; setTextColor(0xFFB71C1C.toInt()) }
-            AlertDialog.Builder(this).setTitle("عدد کامل").setView(full).setPositiveButton("بستن",null).show()
+            val full = TextView(this).apply {
+                text = current; textSize = 27f; gravity = Gravity.CENTER; setTextColor(red); setPadding(12, 16, 12, 16)
+            }
+            AlertDialog.Builder(this).setTitle("عدد کامل").setView(full).setPositiveButton("بستن", null).show()
         }
         return panel
     }
