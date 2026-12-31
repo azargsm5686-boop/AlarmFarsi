@@ -565,6 +565,40 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val fraction = body.substringAfter(".", "")
             return (if (negative) "-" else "") + integer + if (body.contains(".") && fraction.isNotEmpty()) ".$fraction" else ""
         }
+        fun numberWords(raw: String): String {
+            val u = listOf("", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
+            val teen = listOf("ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده")
+            val t = listOf("", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
+            val h = listOf("", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد")
+            val scale = listOf("", "هزار", "میلیون", "میلیارد", "تریلیون", "کوادریلیون", "کوینتیلیون", "سکستیلیون")
+            fun chunk(n: Int): String {
+                val z = mutableListOf<String>()
+                if (n / 100 > 0) z.add(h[n / 100])
+                val r = n % 100
+                if (r in 10..19) z.add(teen[r - 10]) else {
+                    if (r / 10 > 1) z.add(t[r / 10])
+                    if (r % 10 > 0) z.add(u[r % 10])
+                }
+                return z.joinToString(" و ")
+            }
+            val clean = raw.trim().removePrefix("-")
+            val integer = clean.substringBefore(".").trimStart('0').ifEmpty { "0" }
+            val groups = mutableListOf<String>()
+            var end = integer.length
+            var index = 0
+            while (end > 0 && index < scale.size) {
+                val begin = maxOf(0, end - 3)
+                val n = integer.substring(begin, end).toIntOrNull() ?: 0
+                if (n != 0) groups.add(chunk(n) + if (scale[index].isEmpty()) "" else " " + scale[index])
+                end = begin
+                index++
+            }
+            var result = groups.asReversed().joinToString(" و ").ifEmpty { "صفر" }
+            if (raw.startsWith("-")) result = "منفی " + result
+            if (clean.contains(".") && clean.substringAfter(".").isNotEmpty())
+                result += " ممیز " + clean.substringAfter(".").mapNotNull { it.digitToIntOrNull()?.let { d -> u[d] } }.joinToString(" و ")
+            return result
+        }
         fun openNumberPopup(item: JSONObject, field: String) {
             val value = item.optString(field)
             val memo = EditText(this).apply {
@@ -683,8 +717,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         refreshHistory()
         fun showValue() {
             val digits = current.filter { it.isDigit() }
-            display.text = if (digits.length > 9) digits.take(4) + "…" + digits.takeLast(4) else current
-            display.setTextColor(if (digits.length > 9) red else navy)
+            display.text = formatNumber(current)
+            display.setTextColor(navy)
         }
         fun addDigit(d: String) {
             val raw = current.replace(",", "")
@@ -780,40 +814,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         keypad.addView(clear, LinearLayout.LayoutParams(-1, 52).apply { setMargins(3, 4, 3, 2) })
         panel.addView(keypad, LinearLayout.LayoutParams(-1, -2))
-        fun numberWords(raw: String): String {
-            val u = listOf("", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
-            val teen = listOf("ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده")
-            val t = listOf("", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
-            val h = listOf("", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد")
-            val scale = listOf("", "هزار", "میلیون", "میلیارد", "تریلیون", "کوادریلیون", "کوینتیلیون", "سکستیلیون")
-            fun chunk(n: Int): String {
-                val z = mutableListOf<String>()
-                if (n / 100 > 0) z.add(h[n / 100])
-                val r = n % 100
-                if (r in 10..19) z.add(teen[r - 10]) else {
-                    if (r / 10 > 1) z.add(t[r / 10])
-                    if (r % 10 > 0) z.add(u[r % 10])
-                }
-                return z.joinToString(" و ")
-            }
-            val clean = raw.trim().removePrefix("-")
-            val integer = clean.substringBefore(".").trimStart('0').ifEmpty { "0" }
-            val groups = mutableListOf<String>()
-            var end = integer.length
-            var index = 0
-            while (end > 0 && index < scale.size) {
-                val begin = maxOf(0, end - 3)
-                val n = integer.substring(begin, end).toIntOrNull() ?: 0
-                if (n != 0) groups.add(chunk(n) + if (scale[index].isEmpty()) "" else " " + scale[index])
-                end = begin
-                index++
-            }
-            var result = groups.asReversed().joinToString(" و ").ifEmpty { "صفر" }
-            if (raw.startsWith("-")) result = "منفی " + result
-            if (clean.contains(".") && clean.substringAfter(".").isNotEmpty())
-                result += " ممیز " + clean.substringAfter(".").mapNotNull { it.digitToIntOrNull()?.let { d -> u[d] } }.joinToString(" و ")
-            return result
-        }
+
         display.setOnClickListener {
             val full = TextView(this).apply {
                 text = current; textSize = 27f; gravity = Gravity.CENTER; setTextColor(red); setPadding(12, 8, 12, 2)
@@ -1001,11 +1002,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         listOf(date,dest,days).forEach{p.addView(it,matchWidth())}
         p.addView(TextView(this).apply{text="ساعت سفر";gravity=Gravity.CENTER},matchWidth())
         p.addView(timeRow,matchWidth())
-        p.addView(Button(this).apply{text="ثبت سفر و هشدار روزانه از ۵ روز قبل";setOnClickListener{
+        p.addView(Button(this).apply{text="ثبت سفر و هشدار روزانه از 5 روز قبل";setOnClickListener{
             val dt=date.text.toString().trim();val d=dest.text.toString().trim();val n=days.text.toString().toIntOrNull()
             val hh=hour.text.toString().toIntOrNull();val mm=minute.text.toString().toIntOrNull()
             val at=if(hh!=null&&mm!=null&&hh in 0..23&&mm in 0..59) CompanionTripStore.tripReminderTime(dt,hh,mm) else 0L
-            if(!validIsoDate(dt)||d.isBlank()||n==null||n !in 1..365||hh==null||hh !in 0..23||mm==null||mm !in 0..59||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"تاریخ، ساعت، مقصد و مدت سفر را درست وارد کن؛ سفر باید دست‌کم ۵ روز آینده باشد.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            if(!validIsoDate(dt)||d.isBlank()||n==null||n !in 1..365||hh==null||hh !in 0..23||mm==null||mm !in 0..59||at<=System.currentTimeMillis()){Toast.makeText(this@MainActivity,"تاریخ، ساعت، مقصد و مدت سفر را درست وارد کن؛ سفر باید دست‌کم 5 روز آینده باشد.",Toast.LENGTH_LONG).show();return@setOnClickListener}
             val a=CompanionTripStore.trips(this@MainActivity);val id=(a.maxOfOrNull{it.id}?:0)+1
             a.add(TripEntry(id,dt,d,n,"",hh,mm));CompanionTripStore.saveTrips(this@MainActivity,a);CompanionTripStore.schedule(this@MainActivity,"trip",id,at)
             date.setText("");dest.setText("");days.setText("");hour.setText("09");minute.setText("00");drawTrips(list)
@@ -1041,7 +1042,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             override fun onItemSelected(parent:android.widget.AdapterView<*>?,v:View?,pos:Int,id:Long){sportDay=pos+1;refreshSport(p)}
         }}
         p.addView(picker,matchWidth())
-        p.addView(Button(this).apply{text="تنظیم حداکثر ۱۰ حرکت";setOnClickListener{editSport(p)}},matchWidth())
+        p.addView(Button(this).apply{text="تنظیم حداکثر 10 حرکت";setOnClickListener{editSport(p)}},matchWidth())
         p.addView(Button(this).apply{text="تاریخچه و نمودار پیشرفت";setOnClickListener{sportHistory()}},matchWidth())
         refreshSport(p);return p
     }
@@ -1063,8 +1064,8 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun editSport(p:LinearLayout){
         val old=ExtraFeatureStore.plans(this)[sportDay]?:mutableListOf()
         val e=EditText(this).apply{hint="هر خط: نام حرکت | نوبت | تکرار هر نوبت";minLines=8;gravity=Gravity.TOP or Gravity.RIGHT;setText(old.joinToString("\n"){it.name+" | "+it.sets+" | "+it.reps})}
-        AlertDialog.Builder(this).setTitle("حداکثر ۱۰ حرکت").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
-            val lines=e.text.toString().lines().filter{it.isNotBlank()};if(lines.size>10){Toast.makeText(this,"حداکثر ۱۰ حرکت",0).show();return@setPositiveButton}
+        AlertDialog.Builder(this).setTitle("حداکثر 10 حرکت").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
+            val lines=e.text.toString().lines().filter{it.isNotBlank()};if(lines.size>10){Toast.makeText(this,"حداکثر 10 حرکت",0).show();return@setPositiveButton}
             val moves=mutableListOf<SportMove>();for(line in lines){val x=line.split("|").map{it.trim()};val a=x.getOrNull(1)?.toIntOrNull();val b=x.getOrNull(2)?.toIntOrNull()
                 if(x.size!=3||x[0].isBlank()||a==null||a !in 1..100||b==null||b !in 1..1000){Toast.makeText(this,"قالب: نام | نوبت | تکرار",1).show();return@setPositiveButton}
                 moves.add(SportMove(x[0],a,b))}
@@ -1575,7 +1576,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(name,matchWidth());addView(mins,matchWidth())}
         AlertDialog.Builder(this).setTitle("ساخت تایمر").setView(box).setNegativeButton("لغو",null).setPositiveButton("ایجاد و شروع"){_,_->
             val m=mins.text.toString().toLongOrNull()
-            if(m==null||m !in 1..1440){Toast.makeText(this,"مدت باید بین ۱ تا ۱۴۴۰ دقیقه باشد.",Toast.LENGTH_SHORT).show();return@setPositiveButton}
+            if(m==null||m !in 1..1440){Toast.makeText(this,"مدت باید بین 1 تا 1440 دقیقه باشد.",Toast.LENGTH_SHORT).show();return@setPositiveButton}
             val id=(multiTimers.maxOfOrNull{it.id}?:0)+1
             val t=MultiTimer(id,name.text.toString().trim().ifBlank{"تایمر $id"},m*60000L,System.currentTimeMillis()+m*60000L,true,m*60000L)
             multiTimers.add(t);saveMultiTimers();saveTextRecord("تایمر","تایمر_${id}","${t.name}\nمدت: ${timerText(t.remaining)}");renderMultiTimers()
@@ -1616,7 +1617,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
     private fun showTimerDialog() {
         val input = EditText(this).apply {
-            hint = "مثلاً ۱۰"
+            hint = "مثلاً 10"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
         AlertDialog.Builder(this)
@@ -1826,7 +1827,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val c = Calendar.getInstance()
         val j = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
         val s = "%04d/%02d/%02d".format(j[0], j[1], j[2])
-        return "امروز: " + s.map { if (it in '0'..'9') "۰۱۲۳۴۵۶۷۸۹"[it - '0'] else it }.joinToString("")
+        return "امروز: " + s.map { if (it in '0'..'9') "0123456789"[it - '0'] else it }.joinToString("")
     }
 
     private fun gregorianToJalali(gy0: Int, gm: Int, gd: Int): IntArray {
@@ -2133,13 +2134,13 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                     val modes=arrayOf("PIN عددی چهاررقمی","رمز مختلط با حروف و نشانه‌ها")
                     AlertDialog.Builder(this).setTitle("نوع رمز").setItems(modes){_,mode->
                         val e=EditText(this).apply{
-                            hint=if(mode==0)"دقیقاً ۴ رقم" else "حداقل ۶ نویسه"
+                            hint=if(mode==0)"دقیقاً 4 رقم" else "حداقل 6 نویسه"
                             inputType=if(mode==0)android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                         }
                         AlertDialog.Builder(this).setTitle("تعیین رمز ورود").setView(e).setNegativeButton("لغو",null).setPositiveButton("ذخیره"){_,_->
                             val value=e.text.toString()
                             val valid=if(mode==0)value.matches(Regex("[0-9]{4}")) else value.length>=6&&value.any{it.isLetter()}&&value.any{!it.isLetterOrDigit()}
-                            if(!valid)Toast.makeText(this,if(mode==0)"PIN باید دقیقاً چهار رقم باشد." else "رمز باید حداقل ۶ نویسه و شامل حرف و نشانه باشد.",Toast.LENGTH_LONG).show()
+                            if(!valid)Toast.makeText(this,if(mode==0)"PIN باید دقیقاً چهار رقم باشد." else "رمز باید حداقل 6 نویسه و شامل حرف و نشانه باشد.",Toast.LENGTH_LONG).show()
                             else{
                                 val salt=ByteArray(16).also{java.security.SecureRandom().nextBytes(it)}
                                 val hash=deriveSecret(value,salt)
@@ -2149,7 +2150,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                         }.show()
                     }.show()
                 }
-                1->{val times=arrayOf("هر بار خروج از برنامه","۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه");AlertDialog.Builder(this).setTitle("زمان قفل خودکار").setItems(times){_,n->settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15,30)[n]).apply();Toast.makeText(this,"زمان قفل ذخیره شد.",Toast.LENGTH_SHORT).show()}.show()}
+                1->{val times=arrayOf("هر بار خروج از برنامه","1 دقیقه","5 دقیقه","15 دقیقه","30 دقیقه");AlertDialog.Builder(this).setTitle("زمان قفل خودکار").setItems(times){_,n->settingsPrefs().edit().putInt("lockTimeout",intArrayOf(0,1,5,15,30)[n]).apply();Toast.makeText(this,"زمان قفل ذخیره شد.",Toast.LENGTH_SHORT).show()}.show()}
                 2->{
                     val prefs=settingsPrefs()
                     val savedQuestion=prefs.getString("recoveryQuestion",null)
