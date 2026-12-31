@@ -829,7 +829,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                         "." -> addDigit(".")
                         else -> addDigit(label)
                     }
-                }, LinearLayout.LayoutParams(0, 0, 1f).apply { setMargins(3, 3, 3, 3) })
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 3, 3, 3) })
             }
             keypad.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
         }
