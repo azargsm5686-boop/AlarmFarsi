@@ -509,7 +509,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = radius }
         fun key(label: String, color: Int, action: () -> Unit): Button =
             Button(this).apply {
-                text = label; textSize = 23f; isAllCaps = false; setTextColor(android.graphics.Color.WHITE)
+                text = label; textSize = 26f; isAllCaps = false; setTextColor(android.graphics.Color.WHITE)
                 background = face(color, 14f); minHeight = 0; minimumHeight = 0
                 setPadding(2, 0, 2, 0); setOnClickListener { action() }
             }
@@ -532,10 +532,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 setColor(android.graphics.Color.WHITE); cornerRadius = 14f; setStroke(2, 0xFF78909C.toInt())
             }
         }
-        panel.addView(display, LinearLayout.LayoutParams(-1, 76))
+        panel.addView(display, LinearLayout.LayoutParams(-1, 112))
         val historyTitle = TextView(this).apply {
-            text = "تاریخچه محاسبات؛ برای یادداشت روی هر عدد بزنید"
-            textSize = 14f; setTextColor(navy); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            text = "محاسبات؛ برای یادداشت هر عدد را لمس کنید"
+            textSize = 16f; setTextColor(navy); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             setPadding(4, 5, 4, 3)
         }
         panel.addView(historyTitle, LinearLayout.LayoutParams(-1, 32))
@@ -655,7 +655,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 addView(letterButton, LinearLayout.LayoutParams(52,52).apply { gravity=Gravity.CENTER })
                 addView(memo, matchWidth())
             }
-            AlertDialog.Builder(this).setTitle("✎ یادداشت عدد").setView(popup)
+            AlertDialog.Builder(this).setTitle("یادداشت عدد").setView(popup)
                 .setNegativeButton("انصراف", null)
                 .setPositiveButton("ذخیره") { _, _ ->
                     item.put(field + "Note", memo.text.toString().trim())
@@ -667,7 +667,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(7, 7, 7, 7)
+                setPadding(9, 12, 9, 12)
                 isClickable = true
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(0xFFFFFFFF.toInt()); cornerRadius=9f; setStroke(1,0xFFD5E0E7.toInt())
@@ -677,7 +677,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val longValue = item.optString(field).count { it.isDigit() } > 9
             box.addView(TextView(this).apply {
                 text = compactNumber(item.optString(field))
-                textSize = if (longValue) 17f else 19f
+                textSize = if (longValue) 19f else 22f
                 gravity = Gravity.CENTER
                 setTextColor(if (longValue) red else navy)
                 setTypeface(null, android.graphics.Typeface.BOLD)
@@ -685,7 +685,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val memo = item.optString(field + "Note")
             if (memo.isNotBlank()) box.addView(TextView(this).apply {
                 text = memo
-                textSize = 13f
+                textSize = 15f
                 gravity = Gravity.CENTER
                 setTextColor(green)
                 setPadding(2,3,2,0)
@@ -698,7 +698,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val item = records.optJSONObject(i) ?: continue
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(7, 8, 7, 8)
+                    setPadding(8, 13, 8, 13)
                     background = android.graphics.drawable.GradientDrawable().apply {
                         setColor(0xFFF7FAFC.toInt()); cornerRadius = 10f; setStroke(1, 0xFFD5E0E7.toInt())
                     }
@@ -712,15 +712,13 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 val op = item.optString("expression").let { exp ->
                     when { exp.contains(" + ") -> "+"; exp.contains(" − ") -> "−"; exp.contains(" × ") -> "*"; exp.contains(" ÷ ") -> "/"; exp.contains("*") -> "*"; exp.contains("+") -> "+"; else -> "" }
                 }
-                expressionRow.addView(TextView(this).apply { text=op; textSize=18f; gravity=Gravity.CENTER; setTextColor(navy); setTypeface(null,android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(-2,-2))
+                expressionRow.addView(TextView(this).apply { text=op; textSize=22f; gravity=Gravity.CENTER; setPadding(5,0,5,0); setTextColor(navy); setTypeface(null,android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(-2,-2))
                 if (item.optString("operand2").isNotBlank()) {
                     expressionRow.addView(numberCell(item, "operand2"), LinearLayout.LayoutParams(0,-2,1f))
                     expressionRow.addView(TextView(this).apply { text="="; textSize=18f; gravity=Gravity.CENTER; setTextColor(navy) }, LinearLayout.LayoutParams(-2,-2))
                 }
                 expressionRow.addView(numberCell(item, "result"), LinearLayout.LayoutParams(0,-2,1f))
                 card.addView(expressionRow, matchWidth())
-                val trash = key("🗑", red) { records.remove(i); persist(); refreshHistory() }
-                card.addView(trash, LinearLayout.LayoutParams(44,38).apply { gravity=Gravity.LEFT })
                 history.addView(card, LinearLayout.LayoutParams(-1,-2).apply { setMargins(2,6,2,6) })
             }
         }
@@ -807,7 +805,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             }, LinearLayout.LayoutParams(62, 46).apply { setMargins(3, 3, 3, 3) })
         }
         advancedScroll.addView(advanced)
-        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 58))
+        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 62))
         val keypad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rows = listOf(
             listOf("7", "8", "9", "÷"),
@@ -840,7 +838,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         clear.textSize = 21f
         keypad.addView(clear, LinearLayout.LayoutParams(-1, 50).apply { setMargins(3, 4, 3, 2) })
-        panel.addView(keypad, LinearLayout.LayoutParams(-1, 0, 1.15f))
+        panel.addView(keypad, LinearLayout.LayoutParams(-1, 0, 1.35f))
 
         display.setOnClickListener {
             val full = TextView(this).apply {
@@ -1783,7 +1781,14 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     private fun showSection(panel: View) {
         homePanel.visibility = View.GONE
         sectionPanels.forEach { it.visibility = if (it === panel) View.VISIBLE else View.GONE }
-        mainScroll.post { mainScroll.scrollTo(0, 0) }
+        if (panel === calculatorPanel) {
+            val h = (resources.displayMetrics.heightPixels - (48 * resources.displayMetrics.density).toInt()).coerceAtLeast(480)
+            calculatorPanel.minimumHeight = h
+            if (calculatorPanel.childCount > 0) calculatorPanel.getChildAt(0).visibility = View.GONE
+            if (calculatorPanel.childCount >= 2) calculatorPanel.getChildAt(calculatorPanel.childCount - 1).visibility = View.GONE
+            if (calculatorPanel.childCount >= 3) calculatorPanel.getChildAt(calculatorPanel.childCount - 2).visibility = View.GONE
+        }
+        mainScroll.post { mainScroll.scrollTo(0, 0); mainScroll.requestLayout() }
     }
 
     private fun homeCard(label: String, kind: String, action: () -> Unit): View {
