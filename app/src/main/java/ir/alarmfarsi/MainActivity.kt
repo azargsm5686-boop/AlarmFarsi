@@ -507,14 +507,24 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         val red = 0xFFB71C1C.toInt()
         fun face(color: Int, radius: Float = 12f): android.graphics.drawable.GradientDrawable =
             android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = radius }
-        fun key(label: String, color: Int, action: () -> Unit): Button =
-            Button(this).apply {
-                text = label; textSize = 26f; isAllCaps = false; setTextColor(android.graphics.Color.WHITE)
-                background = face(if (color == red) red else 0xFFF7F7F7.toInt(), 999f)
-                minHeight = 0; minimumHeight = 0
-                setPadding(2, 0, 2, 0)
+        fun key(label: String, color: Int, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 25f
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                contentDescription = label
                 setTextColor(if (color == red) android.graphics.Color.WHITE else color)
-                elevation = 0f
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 18f
+                    setColor(if (color == red) red else 0xFFF4F7F8.toInt())
+                    setStroke(1, if (color == red) red else 0xFFDCE5E9.toInt())
+                }
+                setPadding(2, 2, 2, 2)
+                elevation = 1f
                 setOnClickListener { action() }
             }
         val panel = LinearLayout(this).apply {
@@ -862,15 +872,16 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                     when (label) {
                         in listOf("+", "−", "×", "÷") -> {
                             stored = try { java.math.BigDecimal(current) } catch (_: Exception) { java.math.BigDecimal.ZERO }
-                            operation = label; fresh = true
+                            operation = label
+                            fresh = true
                         }
                         "=" -> calculate()
                         "." -> addDigit(".")
                         else -> addDigit(label)
                     }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 3, 3, 3) })
+                }, LinearLayout.LayoutParams(0, 62, 1f).apply { setMargins(3, 3, 3, 3) })
             }
-            keypad.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+            keypad.addView(row, LinearLayout.LayoutParams(-1, 68))
         }
         val clear = key("🗑  صفر کردن همه", red) {
             current = "0"; stored = java.math.BigDecimal.ZERO; operation = ""; fresh = true
@@ -879,7 +890,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         clear.textSize = 21f
         keypad.addView(clear, LinearLayout.LayoutParams(-1, 50).apply { setMargins(3, 4, 3, 2) })
-        panel.addView(keypad, LinearLayout.LayoutParams(-1, 310))
+        panel.addView(keypad, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         display.setOnClickListener {
             val full = TextView(this).apply {
