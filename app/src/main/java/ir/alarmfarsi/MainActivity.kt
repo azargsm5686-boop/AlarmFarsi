@@ -1762,7 +1762,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
     }
 
     private fun decorateSection(panel: LinearLayout, title: String, kind: String) {
-        if (panel.childCount > 0 && panel.getChildAt(0) is TextView) panel.getChildAt(0).visibility = View.GONE
+        if (title != "ماشین‌حساب" && panel.childCount > 0 && panel.getChildAt(0) is TextView) panel.getChildAt(0).visibility = View.GONE
         if (panel.childCount > 1 && title == "درباره برنامه") panel.getChildAt(1).visibility = View.GONE
         if (panel.childCount > 2 && title == "درباره برنامه") panel.getChildAt(2).visibility = View.GONE
         panel.addView(LinearLayout(this).apply {
