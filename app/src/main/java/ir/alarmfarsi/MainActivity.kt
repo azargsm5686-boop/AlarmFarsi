@@ -525,7 +525,28 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 }
                 setPadding(2, 2, 2, 2)
                 elevation = 1f
-                setOnClickListener { action() }
+                // Handle keypad touches directly; do not rely on click dispatch through
+                // nested scrolling containers on older Android Go devices.
+                setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            view.isPressed = true
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_UP -> {
+                            view.isPressed = false
+                            view.performClick()
+                            action()
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_CANCEL -> {
+                            view.isPressed = false
+                            true
+                        }
+                        else -> true
+                    }
+                }
+                setOnClickListener { /* handled by the touch listener */ }
             }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
