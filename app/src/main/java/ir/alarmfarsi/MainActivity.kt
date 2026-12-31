@@ -532,7 +532,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 setColor(android.graphics.Color.WHITE); cornerRadius = 14f; setStroke(2, 0xFF78909C.toInt())
             }
         }
-        panel.addView(display, LinearLayout.LayoutParams(-1, 116))
+        panel.addView(display, LinearLayout.LayoutParams(-1, 76))
         val historyTitle = TextView(this).apply {
             text = "تاریخچه محاسبات؛ برای یادداشت روی هر عدد بزنید"
             textSize = 14f; setTextColor(navy); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
@@ -545,7 +545,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(5, 3, 5, 3) }
         historyScroll.addView(history)
-        panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 112))
+        panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val records = try { JSONArray(settingsPrefs().getString("calculatorTransactions", "[]")) } catch (_: Exception) { JSONArray() }
         fun persist() { settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply() }
         var refreshHistory: () -> Unit = {}
@@ -558,12 +558,21 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 .setPositiveButton("ذخیره") { _, _ -> item.put(field, memo.text.toString().trim()); persist(); refreshHistory() }.show()
         }
         fun formatNumber(raw: String): String {
-            val clean = raw.replace(",", "")
+            val clean = raw.replace(",", "").replace('−', '-')
             val negative = clean.startsWith("-")
             val body = clean.removePrefix("-")
             val integer = body.substringBefore(".").reversed().chunked(3).joinToString(",").reversed()
             val fraction = body.substringAfter(".", "")
             return (if (negative) "-" else "") + integer + if (body.contains(".") && fraction.isNotEmpty()) ".$fraction" else ""
+        }
+        fun compactNumber(raw: String): String {
+            val clean = raw.replace(",", "")
+            if (clean.count { it.isDigit() } <= 9) return formatNumber(clean)
+            val sign = if (clean.startsWith("-")) "-" else ""
+            val body = clean.removePrefix("-")
+            val integer = body.substringBefore(".")
+            val fraction = body.substringAfter(".", "")
+            return sign + integer.take(3) + "…" + integer.takeLast(3) + if (fraction.isNotEmpty()) ".$fraction" else ""
         }
         fun numberWords(raw: String): String {
             val u = listOf("", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
@@ -665,11 +674,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 }
                 setOnClickListener { openNumberPopup(item, field) }
             }
+            val longValue = item.optString(field).count { it.isDigit() } > 9
             box.addView(TextView(this).apply {
-                text = formatNumber(item.optString(field))
-                textSize = 19f
+                text = compactNumber(item.optString(field))
+                textSize = if (longValue) 17f else 19f
                 gravity = Gravity.CENTER
-                setTextColor(navy)
+                setTextColor(if (longValue) red else navy)
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }, matchWidth())
             val memo = item.optString(field + "Note")
@@ -717,8 +727,9 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         refreshHistory()
         fun showValue() {
             val digits = current.filter { it.isDigit() }
-            display.text = formatNumber(current)
-            display.setTextColor(navy)
+            display.text = compactNumber(current)
+            display.setTextColor(if (digits.length > 9) red else navy)
+            display.textSize = if (digits.length > 15) 27f else if (digits.length > 9) 31f else 34f
         }
         fun addDigit(d: String) {
             val raw = current.replace(",", "")
@@ -746,6 +757,11 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                     "−" -> a.subtract(b)
                     "×" -> a.multiply(b)
                     "÷" -> if (b.compareTo(java.math.BigDecimal.ZERO) == 0) throw ArithmeticException() else a.divide(b, 12, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+                    "^" -> {
+                        val power = b.intValueExact()
+                        if (power !in 0..100) throw ArithmeticException()
+                        a.pow(power, java.math.MathContext(24, java.math.RoundingMode.HALF_UP))
+                    }
                     else -> b
                 }
                 val left = a.stripTrailingZeros().toPlainString()
@@ -759,20 +775,30 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         val advancedScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = true }
         val advanced = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val advKeys = listOf("sin", "cos", "tan", "√", "x²", "xʸ", "1/x", "%", "π")
+        val advKeys = listOf("sin", "cos", "tan", "asin", "acos", "atan", "√", "∛", "x²", "x³", "xʸ", "1/x", "%", "π", "e", "ln", "log", "abs", "±")
         advKeys.forEach { label ->
             advanced.addView(key(label, blue) {
                 try {
                     val n = java.math.BigDecimal(current)
                     current = when (label) {
                         "√" -> kotlin.math.sqrt(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
-                        "x²" -> n.multiply(n).toPlainString()
+                        "x²" -> n.multiply(n, java.math.MathContext(24, java.math.RoundingMode.HALF_UP)).toPlainString()
+                        "x³" -> n.pow(3, java.math.MathContext(24, java.math.RoundingMode.HALF_UP)).toPlainString()
+                        "∛" -> kotlin.math.cbrt(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
                         "1/x" -> java.math.BigDecimal.ONE.divide(n, 12, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
                         "%" -> n.divide(java.math.BigDecimal("100")).stripTrailingZeros().toPlainString()
                         "π" -> "3.141592653589793"
+                        "e" -> "2.718281828459045"
+                        "ln" -> kotlin.math.ln(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "log" -> kotlin.math.log10(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "abs" -> n.abs().toPlainString()
+                        "±" -> n.negate().toPlainString()
                         "sin" -> kotlin.math.sin(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
                         "cos" -> kotlin.math.cos(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
                         "tan" -> kotlin.math.tan(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "asin" -> kotlin.math.asin(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "acos" -> kotlin.math.acos(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
+                        "atan" -> kotlin.math.atan(n.toDouble()).toBigDecimal().stripTrailingZeros().toPlainString()
                         "xʸ" -> { stored = n; operation = "^"; fresh = true; current }
                         else -> current
                     }
@@ -781,7 +807,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             }, LinearLayout.LayoutParams(62, 46).apply { setMargins(3, 3, 3, 3) })
         }
         advancedScroll.addView(advanced)
-        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 54))
+        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 58))
         val keypad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rows = listOf(
             listOf("7", "8", "9", "÷"),
@@ -803,21 +829,22 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                         "." -> addDigit(".")
                         else -> addDigit(label)
                     }
-                }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(3, 3, 3, 3) })
+                }, LinearLayout.LayoutParams(0, 0, 1f).apply { setMargins(3, 3, 3, 3) })
             }
-            keypad.addView(row, LinearLayout.LayoutParams(-1, 64))
+            keypad.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         val clear = key("🗑  صفر کردن همه", red) {
             current = "0"; stored = java.math.BigDecimal.ZERO; operation = ""; fresh = true
             records.length().let { count -> for (i in count - 1 downTo 0) records.remove(i) }
             persist(); refreshHistory(); showValue()
         }
-        keypad.addView(clear, LinearLayout.LayoutParams(-1, 52).apply { setMargins(3, 4, 3, 2) })
-        panel.addView(keypad, LinearLayout.LayoutParams(-1, -2))
+        clear.textSize = 21f
+        keypad.addView(clear, LinearLayout.LayoutParams(-1, 50).apply { setMargins(3, 4, 3, 2) })
+        panel.addView(keypad, LinearLayout.LayoutParams(-1, 0, 1.15f))
 
         display.setOnClickListener {
             val full = TextView(this).apply {
-                text = current; textSize = 27f; gravity = Gravity.CENTER; setTextColor(red); setPadding(12, 8, 12, 2)
+                text = formatNumber(current); textSize = 27f; gravity = Gravity.CENTER; setTextColor(red); setPadding(12, 8, 12, 2)
             }
             val words = TextView(this).apply {
                 text = numberWords(current); textSize = 16f; gravity = Gravity.CENTER; setTextColor(navy); setPadding(12, 2, 12, 12)
