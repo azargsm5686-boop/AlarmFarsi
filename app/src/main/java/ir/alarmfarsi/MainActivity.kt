@@ -1784,6 +1784,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         if (panel === calculatorPanel) {
             val h = (resources.displayMetrics.heightPixels - (48 * resources.displayMetrics.density).toInt()).coerceAtLeast(480)
             calculatorPanel.minimumHeight = h
+            calculatorPanel.layoutParams = calculatorPanel.layoutParams.apply { height = h }
             if (calculatorPanel.childCount > 0) calculatorPanel.getChildAt(0).visibility = View.GONE
             if (calculatorPanel.childCount >= 2) calculatorPanel.getChildAt(calculatorPanel.childCount - 1).visibility = View.GONE
             if (calculatorPanel.childCount >= 3) calculatorPanel.getChildAt(calculatorPanel.childCount - 2).visibility = View.GONE
