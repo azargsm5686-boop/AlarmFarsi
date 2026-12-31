@@ -502,7 +502,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
 
     private fun buildCalculatorPanel(): LinearLayout {
         val navy = 0xFF17324D.toInt()
-        val blue = 0xFF176B87.toInt()
+        val blue = 0xFF5B9617.toInt()
         val green = 0xFF16833B.toInt()
         val red = 0xFFB71C1C.toInt()
         fun face(color: Int, radius: Float = 12f): android.graphics.drawable.GradientDrawable =
@@ -510,13 +510,17 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         fun key(label: String, color: Int, action: () -> Unit): Button =
             Button(this).apply {
                 text = label; textSize = 26f; isAllCaps = false; setTextColor(android.graphics.Color.WHITE)
-                background = face(color, 14f); minHeight = 0; minimumHeight = 0
-                setPadding(2, 0, 2, 0); setOnClickListener { action() }
+                background = face(if (color == red) red else 0xFFF7F7F7.toInt(), 999f)
+                minHeight = 0; minimumHeight = 0
+                setPadding(2, 0, 2, 0)
+                setTextColor(if (color == red) android.graphics.Color.WHITE else color)
+                elevation = 0f
+                setOnClickListener { action() }
             }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(6, 6, 6, 8)
-            setBackgroundColor(0xFFF0F4F7.toInt())
+            setBackgroundColor(android.graphics.Color.WHITE)
         }
         var current = "0"
         var stored = java.math.BigDecimal.ZERO
@@ -539,14 +543,20 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             textSize = 16f; setTextColor(navy); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             setPadding(4, 5, 4, 3)
         }
-        panel.addView(historyTitle, LinearLayout.LayoutParams(-1, 32))
         val historyScroll = ScrollView(this).apply {
             isFillViewport = false
             background = face(android.graphics.Color.WHITE)
         }
         val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(5, 3, 5, 3) }
         historyScroll.addView(history)
-        panel.addView(historyScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val historyArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(4, 2, 4, 4)
+            addView(historyTitle, LinearLayout.LayoutParams(-1, 32))
+            addView(historyScroll, LinearLayout.LayoutParams(-1, 170))
+            visibility = View.GONE
+        }
+        panel.addView(historyArea, LinearLayout.LayoutParams(-1, -2))
         val records = try { JSONArray(settingsPrefs().getString("calculatorTransactions", "[]")) } catch (_: Exception) { JSONArray() }
         fun persist() { settingsPrefs().edit().putString("calculatorTransactions", records.toString()).apply() }
         var refreshHistory: () -> Unit = {}
@@ -807,7 +817,36 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             }, LinearLayout.LayoutParams(62, 46).apply { setMargins(3, 3, 3, 3) })
         }
         advancedScroll.addView(advanced)
-        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 58))
+        advancedScroll.visibility = View.GONE
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 4, 8, 4)
+        }
+        fun tool(label: String, action: () -> Unit): TextView = TextView(this).apply {
+            text = label
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF777777.toInt())
+            setPadding(8, 8, 8, 8)
+            setOnClickListener { action() }
+        }
+        toolbar.addView(tool("◷") {
+            historyArea.visibility = if (historyArea.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }, LinearLayout.LayoutParams(0, 44, 1f))
+        toolbar.addView(tool("ƒx") {
+            advancedScroll.visibility = if (advancedScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }, LinearLayout.LayoutParams(0, 44, 1f))
+        toolbar.addView(tool("⌫") {
+            if (current.isNotEmpty()) {
+                current = current.dropLast(1).ifEmpty { "0" }
+                if (current == "-") current = "0"
+                fresh = false
+                showValue()
+            }
+        }, LinearLayout.LayoutParams(0, 44, 1f))
+        panel.addView(toolbar, LinearLayout.LayoutParams(-1, 48))
+        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 54))
         val keypad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rows = listOf(
             listOf("7", "8", "9", "÷"),
