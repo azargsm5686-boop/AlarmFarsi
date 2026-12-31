@@ -527,6 +527,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         var resultNote = ""
         val display = TextView(this).apply {
             text = "0"; textSize = 34f; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            isSingleLine = true; setHorizontallyScrolling(true); ellipsize = android.text.TextUtils.TruncateAt.START
             setPadding(14, 8, 14, 8); setTextColor(navy); typeface = android.graphics.Typeface.DEFAULT_BOLD
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(android.graphics.Color.WHITE); cornerRadius = 14f; setStroke(2, 0xFF78909C.toInt())
@@ -725,9 +726,10 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         refreshHistory()
         fun showValue() {
             val digits = current.filter { it.isDigit() }
-            display.text = compactNumber(current)
+            display.text = formatNumber(current)
             display.setTextColor(if (digits.length > 9) red else navy)
-            display.textSize = if (digits.length > 15) 27f else if (digits.length > 9) 31f else 34f
+            display.textSize = if (digits.length > 18) 23f else if (digits.length > 13) 27f else if (digits.length > 9) 31f else 36f
+            display.post { display.scrollTo(display.width, 0) }
         }
         fun addDigit(d: String) {
             val raw = current.replace(",", "")
@@ -805,7 +807,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             }, LinearLayout.LayoutParams(62, 46).apply { setMargins(3, 3, 3, 3) })
         }
         advancedScroll.addView(advanced)
-        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 62))
+        panel.addView(advancedScroll, LinearLayout.LayoutParams(-1, 58))
         val keypad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rows = listOf(
             listOf("7", "8", "9", "÷"),
@@ -838,7 +840,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
         }
         clear.textSize = 21f
         keypad.addView(clear, LinearLayout.LayoutParams(-1, 50).apply { setMargins(3, 4, 3, 2) })
-        panel.addView(keypad, LinearLayout.LayoutParams(-1, 0, 1.35f))
+        panel.addView(keypad, LinearLayout.LayoutParams(-1, 310))
 
         display.setOnClickListener {
             val full = TextView(this).apply {
