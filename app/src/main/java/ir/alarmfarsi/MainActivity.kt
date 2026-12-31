@@ -1790,7 +1790,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             calculatorPanel.layoutParams = calculatorPanel.layoutParams.apply {
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
             }
-            if (calculatorPanel.childCount > 0) calculatorPanel.getChildAt(0).visibility = View.GONE
+            // Keep all calculator children visible, including the number display.
         }
         mainScroll.post { mainScroll.scrollTo(0, 0); mainScroll.requestLayout() }
     }
