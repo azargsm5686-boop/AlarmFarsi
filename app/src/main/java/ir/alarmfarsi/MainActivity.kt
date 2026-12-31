@@ -618,7 +618,7 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
                 setTextColor(green)
             }
             val words = TextView(this).apply {
-                visibility = View.GONE
+                visibility = View.VISIBLE
                 textSize = 18f
                 gravity = Gravity.CENTER
                 setTextColor(navy)
@@ -650,12 +650,12 @@ val settingsBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONT
             val popup = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(14, 4, 14, 4)
+                addView(words, matchWidth())
                 addView(valueView, matchWidth())
                 addView(letterButton, LinearLayout.LayoutParams(52,52).apply { gravity=Gravity.CENTER })
-                addView(words, matchWidth())
                 addView(memo, matchWidth())
             }
-            AlertDialog.Builder(this).setTitle("یادداشت عدد").setView(popup)
+            AlertDialog.Builder(this).setTitle("✎ یادداشت عدد").setView(popup)
                 .setNegativeButton("انصراف", null)
                 .setPositiveButton("ذخیره") { _, _ ->
                     item.put(field + "Note", memo.text.toString().trim())
